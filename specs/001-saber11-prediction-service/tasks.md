@@ -147,10 +147,10 @@ root ni secretos (FR-013).
 **Independent Test**: `docker compose up --build -d` y
 `curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/health` → `200`.
 
-- [ ] T028 [US3] Confirmar los prerrequisitos de la imagen sin modificar `Dockerfile`, `compose.yaml` ni `.dockerignore` (`research.md` R11): existen `models/model.joblib` y `reports/metrics.json` de la fase 2, y `.dockerignore` excluye `.env`, `data` y `tests`
-- [ ] T029 [US3] Ejecutar `docker compose up --build -d`, `docker compose ps` (esperado `Up (healthy)`) y `docker inspect --format='{{.State.Health.Status}}' saber11-api` (esperado `healthy`). Si el puerto 8000 está ocupado, liberar el puerto en lugar de editar `compose.yaml`
-- [ ] T030 [US3] Ejecutar `curl -i http://localhost:8000/health` (200, `"model_loaded":true`), `curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8000/health` (`200`) y `curl -i -X POST http://localhost:8000/predict -H "Content-Type: application/json" -d @tests/payload.json` (200 con `disclaimer`); abrir `http://localhost:8000/` desde Windows (demo "Saber 11"). Pegar aquí la primera línea de cada `curl` como evidencia (principio VI)
-- [ ] T031 [US3] Verificar seguridad del contenedor: `docker compose exec api id -u` → `10001` (no root) y `docker compose exec api sh -c 'test ! -e /app/.env && echo sin-env'` → `sin-env`
+- [X] T028 [US3] Confirmar los prerrequisitos de la imagen sin modificar `Dockerfile`, `compose.yaml` ni `.dockerignore` (`research.md` R11): existen `models/model.joblib` y `reports/metrics.json` de la fase 2, y `.dockerignore` excluye `.env`, `data` y `tests`
+- [X] T029 [US3] Ejecutar `docker compose up --build -d`, `docker compose ps` (esperado `Up (healthy)`) y `docker inspect --format='{{.State.Health.Status}}' saber11-api` (esperado `healthy`). Si el puerto 8000 está ocupado, liberar el puerto en lugar de editar `compose.yaml`
+- [X] T030 [US3] Ejecutar `curl -i http://localhost:8000/health` (200, `"model_loaded":true`), `curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8000/health` (`200`) y `curl -i -X POST http://localhost:8000/predict -H "Content-Type: application/json" -d @tests/payload.json` (200 con `disclaimer`); abrir `http://localhost:8000/` desde Windows (demo "Saber 11"). Pegar aquí la primera línea de cada `curl` como evidencia (principio VI)
+- [X] T031 [US3] Verificar seguridad del contenedor: `docker compose exec api id -u` → `10001` (no root) y `docker compose exec api sh -c 'test ! -e /app/.env && echo sin-env'` → `sin-env`
 
 **Checkpoint DOCKER ✅**: contenedor `healthy`, `curl` → `200` desde WSL y demo visible en Windows. (Sin cambios de código: no requiere commit propio; la evidencia se commitea en la fase 5.)
 
@@ -206,6 +206,19 @@ latencia: 1.85s la primera petición (en frío); ~0.03s con el servidor caliente
 200: cole_calendario="C" y ""
 GET /model: features sin punt_*, score_reference=300.0, metrics.roc_auc=0.8676 · GET / → 200 · /docs → 200
 Sin modelo (MODEL_PATH=/tmp/no-existe.joblib): exit=3, "Application startup failed", mensaje indica `uv run dvc repro`
+
+# Fase 4 (Docker) — docker compose up --build -d · docker compose ps
+saber11-api   saber11-ml-service:1.0.0   "saber11-api"   api   Up 15 seconds (healthy)   0.0.0.0:8000->8000/tcp
+docker inspect --format='{{.State.Health.Status}}' saber11-api → healthy (RestartCount=0)
+
+# Fase 4 (Docker) — curl -i http://localhost:8000/health
+HTTP/1.1 200 OK
+{"status":"ok","model_loaded":true,"model_version":"1.0.0","uptime_seconds":7.73}
+curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/health → 200
+
+# Fase 4 (Docker) — curl -i -X POST http://localhost:8000/predict -d @tests/payload.json
+HTTP/1.1 200 OK (con disclaimer) · GET / → 200 (demo "Saber 11")
+docker compose exec api id -u → 10001 · /app/.env → sin-env
 ```
 
 ---
