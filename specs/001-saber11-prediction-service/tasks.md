@@ -37,7 +37,7 @@ datos ni modelo no hay historia de usuario que probar); la fase 3 entrega US1
 ## Reglas que aplican a todas las fases
 
 - No modificar nada en `tests/`, `dvc.yaml`, `config.py`, `schemas.py`,
-  `Dockerfile` ni `compose.yaml` (plan.md, Project Structure).
+  `api/model.py`, `Dockerfile` ni `compose.yaml` (plan.md, Project Structure).
 - Nunca usar `punt_global` ni `punt_*` como entrada del modelo (principio V).
 - Al cerrar cada fase: `uv run pytest` en lo que aplique, `git status` para
   excluir `data/`, `.env`, cachés y otros artefactos, y un commit pequeño en
@@ -113,27 +113,26 @@ Uvicorn local, `/health` y `/predict` responden 200.
 
 ### Base común de la API
 
-- [ ] T017 [US1] En `src/saber11_ml_service/api/model.py`, cambiar la firma a `ModelService(path, decision_threshold: float | None = None)`: si es `None`, usar `artifact["decision_threshold"]` (por defecto 0.5) como umbral efectivo (`research.md` R5, `data-model.md` §5 `Artefacto.decision_threshold`); el resto del comportamiento no cambia
-- [ ] T018 [US1] Reescribir la constante `DISCLAIMER` en `src/saber11_ml_service/api/main.py` con el texto de FR-008 / `research.md` R8: "Estimación estadística con fines educativos y de análisis agregado. No debe usarse para decidir admisiones, becas ni para etiquetar a personas." (`data-model.md` §7 `PredictionResponse.disclaimer`)
-- [ ] T019 [US1] Implementar el `lifespan` en `src/saber11_ml_service/api/main.py` según `research.md` R7: pasar a `ModelService` `app_settings.threshold` solo si la variable de entorno `DECISION_THRESHOLD` está definida, si no `None`; dejar propagar `FileNotFoundError`; envolver cualquier otro error de carga (archivo corrupto, sin clave `pipeline`) en `RuntimeError` cuyo mensaje indique ejecutar `uv run dvc repro`; no registrar payloads en ningún log (FR-012) (depende de T017)
+- [ ] T017 [US1] Reescribir la constante `DISCLAIMER` en `src/saber11_ml_service/api/main.py` con el texto de FR-008 / `research.md` R8: "Estimación estadística con fines educativos y de análisis agregado. No debe usarse para decidir admisiones, becas ni para etiquetar a personas." (`data-model.md` §7 `PredictionResponse.disclaimer`)
+- [ ] T018 [US1] Implementar el `lifespan` en `src/saber11_ml_service/api/main.py` según `research.md` R5 y R7: crear `ModelService(app_settings.model_path, app_settings.threshold)` (umbral de la configuración, `DECISION_THRESHOLD`, 0.5 por defecto; `api/model.py` no se modifica y el `decision_threshold` guardado en el artefacto no se usa en la API); dejar propagar `FileNotFoundError`; envolver cualquier otro error de carga (archivo corrupto, sin clave `pipeline`) en `RuntimeError` cuyo mensaje indique ejecutar `uv run dvc repro`; no registrar payloads en ningún log (FR-012)
 
 ### User Story 1 — Estimar la probabilidad (P1)
 
-- [ ] T020 [US1] Implementar `POST /predict` en `src/saber11_ml_service/api/main.py` según `contracts/openapi.yaml` y `data-model.md` §7 (`PredictionResponse.prediction`, `PredictionResponse.label`, `PredictionResponse.probability`, `PredictionResponse.decision_threshold`, `PredictionResponse.score_reference`, `PredictionResponse.model_version`): llamar a `request.app.state.model.predict(profile.model_dump())`, comparar con el umbral **antes** de redondear la probabilidad a 4 decimales, `score_reference` = `positive_score` del modelo, `model_version` = versión del artefacto, `disclaimer` = `DISCLAIMER`; capturar `ValueError`/`KeyError` → `HTTPException(422)` con mensaje genérico sin valores del perfil. La validación de entrada la hace `StudentProfile` sin cambios (`data-model.md` §2 `StudentProfile.fami_tienecomputador`, `StudentProfile.fami_tieneinternet` y demás campos)
-- [ ] T021 [P] [US1] Implementar `GET /` en `src/saber11_ml_service/api/main.py`: devolver `FileResponse(STATIC_DIR / "index.html")` (FR-011)
+- [ ] T019 [US1] Implementar `POST /predict` en `src/saber11_ml_service/api/main.py` según `contracts/openapi.yaml` y `data-model.md` §7 (`PredictionResponse.prediction`, `PredictionResponse.label`, `PredictionResponse.probability`, `PredictionResponse.decision_threshold`, `PredictionResponse.score_reference`, `PredictionResponse.model_version`): llamar a `request.app.state.model.predict(profile.model_dump())`, usar la `prediction` que devuelve `ModelService.predict` (ya compara con el umbral **antes** de redondear) y redondear la probabilidad a 4 decimales solo para la respuesta; `decision_threshold` = `request.app.state.model.decision_threshold` (el de `Settings`), `score_reference` = `positive_score` del modelo, `model_version` = versión del artefacto, `disclaimer` = `DISCLAIMER`; capturar `ValueError`/`KeyError` → `HTTPException(422)` con mensaje genérico sin valores del perfil. La validación de entrada la hace `StudentProfile` sin cambios (`data-model.md` §2 `StudentProfile.fami_tienecomputador`, `StudentProfile.fami_tieneinternet` y demás campos)
+- [ ] T020 [US1] Implementar `GET /` en `src/saber11_ml_service/api/main.py`: devolver `FileResponse(STATIC_DIR / "index.html")` (FR-011)
 
 ### User Story 2 — Estado y metadatos (P2)
 
-- [ ] T022 [US2] Implementar `GET /health` en `src/saber11_ml_service/api/main.py` (FR-009, `research.md` R7): `HealthResponse(status="ok", model_loaded=True, model_version=<versión del artefacto>, uptime_seconds=round(time.monotonic() - request.app.state.started_at, 2))`
-- [ ] T023 [US2] Implementar `GET /model` en `src/saber11_ml_service/api/main.py` según el esquema `ModelInfo` de `contracts/openapi.yaml` (FR-010): `model_version`, `trained_at`, `target`, `score_reference`, `decision_threshold` efectivo, `features` (lista del artefacto = `FEATURE_COLUMNS`), `input_fields` (`RAW_FEATURES`), `metrics` (contenido de `app_settings.metrics_path` si existe, si no `null`) y `disclaimer`
+- [ ] T021 [US2] Implementar `GET /health` en `src/saber11_ml_service/api/main.py` (FR-009, `research.md` R7): `HealthResponse(status="ok", model_loaded=True, model_version=<versión del artefacto>, uptime_seconds=round(time.monotonic() - request.app.state.started_at, 2))`
+- [ ] T022 [US2] Implementar `GET /model` en `src/saber11_ml_service/api/main.py` según el esquema `ModelInfo` de `contracts/openapi.yaml` (FR-010): `model_version`, `trained_at`, `target`, `score_reference`, `decision_threshold` aplicado (`Settings.threshold`), `features` (lista del artefacto = `FEATURE_COLUMNS`), `input_fields` (`RAW_FEATURES`), `metrics` (contenido de `app_settings.metrics_path` si existe, si no `null`) y `disclaimer`
 
 ### Verificación de la fase 3
 
-- [ ] T024 [US1] Ejecutar `uv run pytest` (suite completa) y dejarla en verde sin tocar `tests/`
-- [ ] T025 [US1] Levantar `uv run uvicorn saber11_ml_service.api.main:app --port 8000` y ejecutar los escenarios de `quickstart.md` §3: `curl -i localhost:8000/health` → 200 con `"model_loaded":true`; `curl -i -X POST localhost:8000/predict -H "Content-Type: application/json" -d @tests/payload.json` → 200; `-d '{"estu_genero":"F"}'` → 422; campo extra `punt_matematicas` → 422; `"fami_tieneinternet":"si"` → 422; `"cole_calendario":3` → 422; `"cole_calendario":"C"` y `""` → 200; JSON mal formado → 422; latencia con `curl -w "%{time_total}"` < 1 s. Pegar aquí la primera línea y el cuerpo de `/health` y `/predict` como evidencia
-- [ ] T026 [US2] Con Uvicorn local, `curl -s localhost:8000/model` → `features` sin `punt_*`, `score_reference: 300` y `metrics` con `roc_auc`; abrir `http://localhost:8000/` y `/docs` desde Windows
-- [ ] T027 Verificar el arranque sin modelo (`quickstart.md` §4): `MODEL_PATH=/tmp/no-existe.joblib uv run uvicorn saber11_ml_service.api.main:app --port 8001` termina con código distinto de 0, `Application startup failed` y un mensaje que indica `uv run dvc repro`
-- [ ] T028 Revisar `git status` y hacer commit `feat: implementa endpoints de la API` con `src/saber11_ml_service/api/main.py` y `src/saber11_ml_service/api/model.py`
+- [ ] T023 [US1] Ejecutar `uv run pytest` (suite completa) y dejarla en verde sin tocar `tests/`
+- [ ] T024 [US1] Levantar `uv run uvicorn saber11_ml_service.api.main:app --port 8000` y ejecutar los escenarios de `quickstart.md` §3: `curl -i localhost:8000/health` → 200 con `"model_loaded":true`; `curl -i -X POST localhost:8000/predict -H "Content-Type: application/json" -d @tests/payload.json` → 200; `-d '{"estu_genero":"F"}'` → 422; campo extra `punt_matematicas` → 422; `"fami_tieneinternet":"si"` → 422; `"cole_calendario":3` → 422; `"cole_calendario":"C"` y `""` → 200; JSON mal formado → 422; latencia con `curl -w "%{time_total}"` < 1 s. Pegar aquí la primera línea y el cuerpo de `/health` y `/predict` como evidencia
+- [ ] T025 [US2] Con Uvicorn local, `curl -s localhost:8000/model` → `features` sin `punt_*`, `score_reference: 300` y `metrics` con `roc_auc`; abrir `http://localhost:8000/` y `/docs` desde Windows
+- [ ] T026 Verificar el arranque sin modelo (`quickstart.md` §4): `MODEL_PATH=/tmp/no-existe.joblib uv run uvicorn saber11_ml_service.api.main:app --port 8001` termina con código distinto de 0, `Application startup failed` y un mensaje que indica `uv run dvc repro`
+- [ ] T027 Revisar `git status` y hacer commit `feat: implementa endpoints de la API` con `src/saber11_ml_service/api/main.py` (`api/model.py` no debe aparecer en `git status`)
 
 **Checkpoint API ✅**: `uv run pytest` verde, `/health` 200, `/predict` 200 y `/docs` carga.
 
@@ -147,10 +146,10 @@ root ni secretos (FR-013).
 **Independent Test**: `docker compose up --build -d` y
 `curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/health` → `200`.
 
-- [ ] T029 [US3] Confirmar los prerrequisitos de la imagen sin modificar `Dockerfile`, `compose.yaml` ni `.dockerignore` (`research.md` R11): existen `models/model.joblib` y `reports/metrics.json` de la fase 2, y `.dockerignore` excluye `.env`, `data` y `tests`
-- [ ] T030 [US3] Ejecutar `docker compose up --build -d`, `docker compose ps` (esperado `Up (healthy)`) y `docker inspect --format='{{.State.Health.Status}}' saber11-api` (esperado `healthy`). Si el puerto 8000 está ocupado, liberar el puerto en lugar de editar `compose.yaml`
-- [ ] T031 [US3] Ejecutar `curl -i http://localhost:8000/health` (200, `"model_loaded":true`), `curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8000/health` (`200`) y `curl -i -X POST http://localhost:8000/predict -H "Content-Type: application/json" -d @tests/payload.json` (200 con `disclaimer`); abrir `http://localhost:8000/` desde Windows (demo "Saber 11"). Pegar aquí la primera línea de cada `curl` como evidencia (principio VI)
-- [ ] T032 [US3] Verificar seguridad del contenedor: `docker compose exec api id -u` → `10001` (no root) y `docker compose exec api sh -c 'test ! -e /app/.env && echo sin-env'` → `sin-env`
+- [ ] T028 [US3] Confirmar los prerrequisitos de la imagen sin modificar `Dockerfile`, `compose.yaml` ni `.dockerignore` (`research.md` R11): existen `models/model.joblib` y `reports/metrics.json` de la fase 2, y `.dockerignore` excluye `.env`, `data` y `tests`
+- [ ] T029 [US3] Ejecutar `docker compose up --build -d`, `docker compose ps` (esperado `Up (healthy)`) y `docker inspect --format='{{.State.Health.Status}}' saber11-api` (esperado `healthy`). Si el puerto 8000 está ocupado, liberar el puerto en lugar de editar `compose.yaml`
+- [ ] T030 [US3] Ejecutar `curl -i http://localhost:8000/health` (200, `"model_loaded":true`), `curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8000/health` (`200`) y `curl -i -X POST http://localhost:8000/predict -H "Content-Type: application/json" -d @tests/payload.json` (200 con `disclaimer`); abrir `http://localhost:8000/` desde Windows (demo "Saber 11"). Pegar aquí la primera línea de cada `curl` como evidencia (principio VI)
+- [ ] T031 [US3] Verificar seguridad del contenedor: `docker compose exec api id -u` → `10001` (no root) y `docker compose exec api sh -c 'test ! -e /app/.env && echo sin-env'` → `sin-env`
 
 **Checkpoint DOCKER ✅**: contenedor `healthy`, `curl` → `200` desde WSL y demo visible en Windows. (Sin cambios de código: no requiere commit propio; la evidencia se commitea en la fase 5.)
 
@@ -161,10 +160,10 @@ root ni secretos (FR-013).
 **Purpose**: README del equipo, evidencia registrada y verificación final de
 reproducibilidad.
 
-- [ ] T033 [P] Actualizar `README.md` (guía §7): qué hace el servicio; requisitos (WSL, uv, Docker); comandos `uv sync`, `uv run dvc repro`, `uv run pytest`, `docker compose up --build`; cómo verificar el 200 con `curl`; umbral de decisión (0,5 en `params.yaml`) y referencia 300; métricas obtenidas (ROC-AUC y línea base de `reports/metrics.json`); nota ética (disclaimer FR-008, sin puntajes por área, sin identificadores). Quitar las secciones del starter que ya no aplican (tabla de TODO, enlace a la solución)
-- [ ] T034 Con el contenedor en ejecución, generar `reports/evidencias.txt` con el bloque de la guía §7 (`docker compose ps`, `curl -i /health`, `curl -i -X POST /predict`) y copiar aquí, en la sección **Evidencia**, la primera línea de cada `curl` y el `roc_auc` (principio VI); después `docker compose down`
-- [ ] T035 Verificación final de reproducibilidad: `uv run dvc status` (sin cambios pendientes; un `uv run dvc repro` adicional no reejecuta etapas), `uv run pytest` en verde y `uv run ruff check .` sin errores en los archivos tocados
-- [ ] T036 Revisar `git status` (sin `data/`, `.env` ni cachés; `reports/evidencias.txt` queda fuera de git por `.gitignore`) y hacer commit `docs: actualiza README y registra evidencia del HTTP 200` con `README.md` y `specs/001-saber11-prediction-service/tasks.md`
+- [ ] T032 [P] Actualizar `README.md` (guía §7): qué hace el servicio; requisitos (WSL, uv, Docker); comandos `uv sync`, `uv run dvc repro`, `uv run pytest`, `docker compose up --build`; cómo verificar el 200 con `curl`; umbral de decisión (0,5: `params.yaml → train.decision_threshold` para las métricas y `DECISION_THRESHOLD` para la API; si se cambia uno, cambiar el otro) y referencia 300; métricas obtenidas (ROC-AUC y línea base de `reports/metrics.json`); nota ética (disclaimer FR-008, sin puntajes por área, sin identificadores). Quitar las secciones del starter que ya no aplican (tabla de TODO, enlace a la solución)
+- [ ] T033 Con el contenedor en ejecución, generar `reports/evidencias.txt` con el bloque de la guía §7 (`docker compose ps`, `curl -i /health`, `curl -i -X POST /predict`) y copiar aquí, en la sección **Evidencia**, la primera línea de cada `curl` y el `roc_auc` (principio VI); después `docker compose down`
+- [ ] T034 Verificación final de reproducibilidad: `uv run dvc status` (sin cambios pendientes; un `uv run dvc repro` adicional no reejecuta etapas), `uv run pytest` en verde y `uv run ruff check .` sin errores en los archivos tocados
+- [ ] T035 Revisar `git status` (sin `data/`, `.env` ni cachés; `reports/evidencias.txt` queda fuera de git por `.gitignore`) y hacer commit `docs: actualiza README y registra evidencia del HTTP 200` con `README.md` y `specs/001-saber11-prediction-service/tasks.md`
 
 **Checkpoint 200 ✅**: `uv run pytest` verde, `dvc status` limpio y evidencia de `curl` → 200 registrada abajo.
 
@@ -172,7 +171,7 @@ reproducibilidad.
 
 ## Evidencia (principio VI)
 
-Completar durante T008, T015, T025, T031 y T034.
+Completar durante T008, T015, T024, T030 y T033.
 
 ```text
 # uv run pytest
@@ -203,16 +202,16 @@ roc_auc = ...   baseline_accuracy = ...
 ### User Story Dependencies
 
 - **US1 (P1)**: tras las fases 1–2. Es el MVP.
-- **US2 (P2)**: comparte `lifespan` y `ModelService` con US1 (T017–T019); los endpoints T022–T023 son independientes de `/predict`.
+- **US2 (P2)**: comparte `lifespan` y `ModelService` con US1 (T017–T018); los endpoints T021–T022 son independientes de `/predict`.
 - **US3 (P3)**: necesita US1 y US2 funcionando (el `HEALTHCHECK` depende de `/health`).
 
 ### Within Each Phase
 
 - Fase 1: T002 ∥ T003 → T004; T005 → T006 → T007; luego T008 → T009.
 - Fase 2: T010 → T012; T011 y T013 en paralelo; T013 → T014; luego T015 → T016.
-- Fase 3: T017 → T019; T018 antes de T020/T023; T020–T023 tocan el mismo archivo (`api/main.py`), en secuencia; luego T024 → T025–T027 → T028.
-- Fase 4: T029 → T030 → T031 → T032.
-- Fase 5: T033 ∥ T034 → T035 → T036.
+- Fase 3: T017 y T018 antes de T019–T022; T019–T022 tocan el mismo archivo (`api/main.py`), en secuencia; luego T023 → T024–T026 → T027.
+- Fase 4: T028 → T029 → T030 → T031.
+- Fase 5: T032 ∥ T033 → T034 → T035.
 
 ## Parallel Example
 
@@ -224,9 +223,6 @@ T005      en src/saber11_ml_service/dataset.py
 # Fase 2: archivos distintos
 T011 en src/saber11_ml_service/modeling/train.py
 T013 en src/saber11_ml_service/modeling/evaluate.py
-
-# Fase 3: GET / es trivial y no depende del modelo
-T021 en paralelo con T017 (api/model.py)
 ```
 
 ## Implementation Strategy
@@ -235,7 +231,7 @@ T021 en paralelo con T017 (api/model.py)
 
 1. Fase 1 → Checkpoint DATA.
 2. Fase 2 → Checkpoint MODEL (ROC-AUC ≥ 0,70 y > línea base).
-3. Fase 3 hasta T020 + T024/T025 → `POST /predict` devuelve 200 localmente. **Detenerse y validar.**
+3. Fase 3 hasta T019 + T023/T024 → `POST /predict` devuelve 200 localmente. **Detenerse y validar.**
 
 ### Entrega incremental
 

@@ -85,11 +85,19 @@ constitución.
 - **Decision**: añadir **una sola clave nueva**, `train.decision_threshold: 0.5`,
   sin modificar ninguna clave existente. `train.main()` la escribe en el
   artefacto (`decision_threshold`) en lugar del literal `0.5`;
-  `evaluate.main()` ya la toma del artefacto. La API aplica el umbral del
-  artefacto; la variable de entorno `DECISION_THRESHOLD` (ya prevista en
-  `Settings` y `.env.example`) queda como **override operativo explícito**:
-  solo se usa si está definida. `GET /model` y cada predicción reportan el
-  umbral **efectivamente aplicado**.
+  `evaluate.main()` ya la toma del artefacto para calcular las métricas.
+  La API **no** lee el umbral del artefacto: aplica el de la configuración
+  del servicio, `Settings.threshold` (variable de entorno
+  `DECISION_THRESHOLD`, 0,5 por defecto, ya prevista en `config.py` y
+  `.env.example`), que `api/main.py` pasa a `ModelService`. `api/model.py`
+  es un archivo dado del starter y **no se modifica**. `GET /model` y cada
+  predicción reportan el umbral **efectivamente aplicado** (el de
+  `Settings`). Ninguna prueba de `tests/` exige otra fuente: `conftest.py`
+  guarda 0,5 en el artefacto, igual que el valor por defecto de `Settings`.
+- **Consecuencia**: hay dos declaraciones del mismo valor (0,5):
+  `params.yaml → train.decision_threshold` (métricas del pipeline) y
+  `DECISION_THRESHOLD` (servicio). Si se cambia una, se debe cambiar la
+  otra; el README lo documenta.
 - **Rationale**: la constitución (principio I) exige que todo umbral viva en
   `params.yaml` y FR-007 que esté "declarado en la configuración del
   proyecto". Hoy 0,5 está fijado en código (`train.py`) y en `Settings`. Una

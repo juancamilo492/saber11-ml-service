@@ -103,8 +103,8 @@ src/saber11_ml_service/
 │   └── evaluate.py                # implementar compute_metrics; metrics.md con umbral y limitaciones
 └── api/
     ├── schemas.py                 # sin cambios
-    ├── model.py                   # sin cambios funcionales (umbral del artefacto, R5)
-    ├── main.py                    # implementar /, /health, /model, /predict, lifespan que falla temprano, DISCLAIMER
+    ├── model.py                   # sin cambios (archivo dado; recibe el umbral de Settings, R5)
+    ├── main.py                    # implementar /, /health, /model, /predict, lifespan que falla temprano (umbral = Settings.threshold), DISCLAIMER
     └── static/index.html          # sin cambios
 tests/                             # NO se modifica (contrato)
 ```
@@ -123,6 +123,7 @@ decisiones que se apartan del starter o que motivaron la enmienda:
 
 | Decisión | Por qué es necesaria | Alternativa rechazada porque |
 |---|---|---|
-| Añadir `train.decision_threshold: 0.5` a `params.yaml` (aprobado) | Principio I exige que todo umbral viva en `params.yaml`; hoy 0,5 está fijo en `train.py` y en `Settings` | Dejarlo en código viola el principio I; no se cambia ninguna clave existente |
+| Añadir `train.decision_threshold: 0.5` a `params.yaml` (aprobado) | Principio I exige que todo umbral viva en `params.yaml`; hoy 0,5 está fijo en `train.py`. Lo usan el artefacto y las métricas | Dejarlo en código viola el principio I; no se cambia ninguna clave existente |
+| La API aplica `Settings.threshold` (`DECISION_THRESHOLD`, 0,5 por defecto), no el umbral del artefacto (aprobado) | `api/model.py` es un archivo dado del starter y no se modifica; ninguna prueba de `tests/` exige leer el umbral del artefacto | Leerlo del artefacto obligaría a cambiar `api/model.py`; el costo es mantener `params.yaml` y `DECISION_THRESHOLD` con el mismo valor (documentado en el README) |
 | Versionar `models/model.joblib` en git (`.gitignore` del starter sin cambios) | El facilitador lo versiona a propósito para el despliegue de un clic; la constitución v1.1.0 lo documenta como única excepción del principio I | Sacarlo de git rompería el despliegue del taller |
 | Sin modelo, la API no arranca (error que indica `uv run dvc repro`) | Decisión aprobada, alineada con el docstring de `api/main.py` y el caso borde del spec | Un modo degradado (`/health` 200 + `/predict` 503) ocultaría el fallo detrás de un contenedor "healthy" |
