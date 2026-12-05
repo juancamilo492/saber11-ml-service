@@ -19,6 +19,7 @@
 - Al terminar cada fase o tarea de `tasks.md`, y después de que `uv run pytest` pase en lo que aplique, haz un commit con un mensaje claro en español (p. ej. `feat: implementa build_features`).
 - Haz commits pequeños: uno por tarea o fase, no todo junto al final.
 - Antes de hacer commit, revisa con `git status` que no estés incluyendo archivos que no deben versionarse (datos y modelos gestionados por DVC, secretos como `.env`, cachés).
+- Excepción única: `models/model.joblib` sí se versiona en git (principio I de la constitución v1.1.0). Commitéalo solo después de regenerarlo con `uv run dvc repro`; nunca lo edites a mano ni lo copies de otra fuente.
 
 ## Referencias
 - Guía del taller: `docs/guia_estudiante.md`.
