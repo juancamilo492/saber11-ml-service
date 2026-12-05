@@ -1,0 +1,22 @@
+{
+  "model_version": "1.0.0",
+  "trained_at": "2026-12-05T15:55:45+00:00",
+  "n_train": 16039,
+  "n_test": 4010,
+  "positive_rate": 0.4514,
+  "threshold_score": 300.0,
+  "decision_threshold": 0.5,
+  "roc_auc": 0.8676,
+  "accuracy": 0.7815,
+  "precision": 0.7448,
+  "recall": 0.7851,
+  "f1": 0.7644,
+  "brier": 0.1464,
+  "baseline_accuracy": 0.5486,
+  "confusion_matrix": {
+    "tn": 1713,
+    "fp": 487,
+    "fn": 389,
+    "tp": 1421
+  }
+}

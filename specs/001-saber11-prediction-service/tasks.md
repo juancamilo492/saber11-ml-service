@@ -88,16 +88,16 @@ métricas con línea base en `reports/metrics.{json,md}`.
 **⚠️ CRITICAL**: `tests/conftest.py` usa `build_pipeline`, así que las
 pruebas de API (fase 3) no pueden pasar sin esta fase.
 
-- [ ] T010 Añadir la clave `decision_threshold: 0.5` a la sección `train` de `params.yaml` sin modificar ninguna clave existente (`research.md` R5)
-- [ ] T011 Implementar `build_pipeline(train_params)` en `src/saber11_ml_service/modeling/train.py` según `research.md` R4 y `contracts/artifacts.md`: `Pipeline([("preprocess", ColumnTransformer([("cat", OneHotEncoder(handle_unknown="ignore", sparse_output=False), CATEGORICAL_FEATURES), ("num", SimpleImputer(strategy="median"), NUMERIC_FEATURES)])), ("model", HistGradientBoostingClassifier(...))])` con `max_iter`, `learning_rate`, `max_leaf_nodes`, `l2_regularization` y `random_state` leídos de `train_params` (ignorar `decision_threshold`, que no es hiperparámetro)
-- [ ] T012 En `main()` de `src/saber11_ml_service/modeling/train.py`, reemplazar el literal `0.5` por `float(params["train"]["decision_threshold"])` para la clave `Artefacto.decision_threshold` de `data-model.md` §5 (depende de T010)
-- [ ] T013 [P] Implementar `compute_metrics(y_true, probabilities, decision_threshold)` en `src/saber11_ml_service/modeling/evaluate.py` según `data-model.md` §6 (`Métricas.roc_auc`, `Métricas.accuracy`, `Métricas.precision`, `Métricas.recall`, `Métricas.f1`, `Métricas.brier`, `Métricas.baseline_accuracy`, `Métricas.confusion_matrix`) y `research.md` R6: predicción = `probabilities >= decision_threshold`; `precision`/`recall`/`f1` con `zero_division=0`; `baseline_accuracy` = proporción de la clase mayoritaria de `y_true`; flotantes con `round(float(x), 4)` y la matriz `{tn, fp, fn, tp}` como `int` nativos (serializables a JSON)
-- [ ] T014 Ampliar la plantilla de `reports/metrics.md` en `main()` de `src/saber11_ml_service/modeling/evaluate.py` (FR-007, FR-015, `research.md` R6): añadir el umbral de decisión, la referencia de puntaje (300) y una sección **Limitaciones** (sesgo por variables socioeconómicas; el falso negativo es el error más costoso; uso solo educativo y agregado, no para decisiones individuales); no cambiar las claves de `reports/metrics.json` (depende de T013)
+- [X] T010 Añadir la clave `decision_threshold: 0.5` a la sección `train` de `params.yaml` sin modificar ninguna clave existente (`research.md` R5)
+- [X] T011 Implementar `build_pipeline(train_params)` en `src/saber11_ml_service/modeling/train.py` según `research.md` R4 y `contracts/artifacts.md`: `Pipeline([("preprocess", ColumnTransformer([("cat", OneHotEncoder(handle_unknown="ignore", sparse_output=False), CATEGORICAL_FEATURES), ("num", SimpleImputer(strategy="median"), NUMERIC_FEATURES)])), ("model", HistGradientBoostingClassifier(...))])` con `max_iter`, `learning_rate`, `max_leaf_nodes`, `l2_regularization` y `random_state` leídos de `train_params` (ignorar `decision_threshold`, que no es hiperparámetro)
+- [X] T012 En `main()` de `src/saber11_ml_service/modeling/train.py`, reemplazar el literal `0.5` por `float(params["train"]["decision_threshold"])` para la clave `Artefacto.decision_threshold` de `data-model.md` §5 (depende de T010)
+- [X] T013 [P] Implementar `compute_metrics(y_true, probabilities, decision_threshold)` en `src/saber11_ml_service/modeling/evaluate.py` según `data-model.md` §6 (`Métricas.roc_auc`, `Métricas.accuracy`, `Métricas.precision`, `Métricas.recall`, `Métricas.f1`, `Métricas.brier`, `Métricas.baseline_accuracy`, `Métricas.confusion_matrix`) y `research.md` R6: predicción = `probabilities >= decision_threshold`; `precision`/`recall`/`f1` con `zero_division=0`; `baseline_accuracy` = proporción de la clase mayoritaria de `y_true`; flotantes con `round(float(x), 4)` y la matriz `{tn, fp, fn, tp}` como `int` nativos (serializables a JSON)
+- [X] T014 Ampliar la plantilla de `reports/metrics.md` en `main()` de `src/saber11_ml_service/modeling/evaluate.py` (FR-007, FR-015, `research.md` R6): añadir el umbral de decisión, la referencia de puntaje (300) y una sección **Limitaciones** (sesgo por variables socioeconómicas; el falso negativo es el error más costoso; uso solo educativo y agregado, no para decisiones individuales); no cambiar las claves de `reports/metrics.json` (depende de T013)
 
 ### Verificación de la fase 2
 
-- [ ] T015 Ejecutar `uv run dvc repro train evaluate` y `cat reports/metrics.json`; comprobar `roc_auc >= 0.70`, `accuracy > baseline_accuracy`, `decision_threshold == 0.5` y `threshold_score == 300`, y que `reports/metrics.md` tiene la sección Limitaciones. Si `roc_auc > 0.95`, detenerse y revisar fuga (principio V). Pegar aquí el `roc_auc` y la `baseline_accuracy` como evidencia (principio VI)
-- [ ] T016 Ejecutar `uv run pytest tests/test_features.py` (debe seguir verde); revisar `git status` y hacer commit `feat: implementa pipeline de entrenamiento y métricas` con `params.yaml`, `src/saber11_ml_service/modeling/train.py`, `src/saber11_ml_service/modeling/evaluate.py`, `dvc.lock`, `models/model.joblib` (regenerado por `dvc repro`), `reports/metrics.json` y `reports/metrics.md`
+- [X] T015 Ejecutar `uv run dvc repro train evaluate` y `cat reports/metrics.json`; comprobar `roc_auc >= 0.70`, `accuracy > baseline_accuracy`, `decision_threshold == 0.5` y `threshold_score == 300`, y que `reports/metrics.md` tiene la sección Limitaciones. Si `roc_auc > 0.95`, detenerse y revisar fuga (principio V). Pegar aquí el `roc_auc` y la `baseline_accuracy` como evidencia (principio VI)
+- [X] T016 Ejecutar `uv run pytest tests/test_features.py` (debe seguir verde); revisar `git status` y hacer commit `feat: implementa pipeline de entrenamiento y métricas` con `params.yaml`, `src/saber11_ml_service/modeling/train.py`, `src/saber11_ml_service/modeling/evaluate.py`, `dvc.lock`, `models/model.joblib` (regenerado por `dvc repro`), `reports/metrics.json` y `reports/metrics.md`
 
 **Checkpoint MODEL ✅**: `uv run dvc repro train evaluate` termina con `OK evaluate: ROC-AUC=0.8x` y `models/model.joblib` existe.
 
@@ -186,8 +186,13 @@ OK prepare: train=16,039 test=4,010 positivos_train=45.1%
 # uv run pytest
 (pegar resumen)
 
+# Fase 2 — uv run dvc repro train evaluate
+OK evaluate: ROC-AUC=0.8676 accuracy=0.7815
+
 # reports/metrics.json
-roc_auc = ...   baseline_accuracy = ...
+roc_auc = 0.8676   baseline_accuracy = 0.5486   accuracy = 0.7815
+decision_threshold = 0.5   threshold_score = 300.0
+(precision=0.7448 recall=0.7851 f1=0.7644 brier=0.1464 · TN=1713 FP=487 FN=389 TP=1421)
 
 # curl -i http://localhost:8000/health
 (pegar primera línea y cuerpo)

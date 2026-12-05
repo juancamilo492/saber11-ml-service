@@ -18,7 +18,17 @@ from __future__ import annotations
 import json
 
 import joblib
+import numpy as np
 import pandas as pd
+from sklearn.metrics import (
+    accuracy_score,
+    brier_score_loss,
+    confusion_matrix,
+    f1_score,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+)
 
 from saber11_ml_service.config import (
     FEATURE_COLUMNS,
@@ -42,7 +52,24 @@ def compute_metrics(
     `roc_auc`, `accuracy`, `precision`, `recall`, `f1`, `brier`,
     `baseline_accuracy` y `confusion_matrix` (tn, fp, fn, tp).
     """
-    raise NotImplementedError("TODO: implementa compute_metrics (ver docstring)")
+    y = np.asarray(y_true).astype(int)
+    proba = np.asarray(probabilities, dtype=float)
+    predicted = (proba >= decision_threshold).astype(int)
+
+    tn, fp, fn, tp = confusion_matrix(y, predicted, labels=[0, 1]).ravel()
+    positive_rate = float(y.mean()) if len(y) else 0.0
+    baseline = max(positive_rate, 1.0 - positive_rate)
+
+    return {
+        "roc_auc": round(float(roc_auc_score(y, proba)), 4),
+        "accuracy": round(float(accuracy_score(y, predicted)), 4),
+        "precision": round(float(precision_score(y, predicted, zero_division=0)), 4),
+        "recall": round(float(recall_score(y, predicted, zero_division=0)), 4),
+        "f1": round(float(f1_score(y, predicted, zero_division=0)), 4),
+        "brier": round(float(brier_score_loss(y, proba)), 4),
+        "baseline_accuracy": round(float(baseline), 4),
+        "confusion_matrix": {"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)},
+    }
 
 
 def main() -> None:
@@ -89,7 +116,22 @@ def main() -> None:
 - Filas de prueba: {metrics["n_test"]:,}
 - Tasa de positivos (≥ {metrics["threshold_score"]:.0f} puntos): {metrics["positive_rate"]:.1%}
 - Matriz de confusión: TN={matrix["tn"]}, FP={matrix["fp"]}, FN={matrix["fn"]}, TP={matrix["tp"]}
+- Umbral de decisión (probabilidad): {metrics["decision_threshold"]:.2f}
+- Referencia de puntaje: alto desempeño = `punt_global` ≥ {metrics["threshold_score"]:.0f}
 - Versión del modelo: {metrics["model_version"]} ({metrics["trained_at"]})
+
+## Limitaciones
+
+- **Sesgo socioeconómico**: el modelo usa solo variables del hogar y del colegio
+  (estrato, educación de los padres, acceso a computador e internet, naturaleza
+  y jornada del colegio). Reproduce las desigualdades presentes en los datos y
+  no mide capacidades individuales.
+- **Error más costoso**: el falso negativo (predecir "no alcanza" a quien sí
+  alcanza los {metrics["threshold_score"]:.0f} puntos) es el más dañino, porque puede
+  reforzar expectativas bajas sobre estudiantes de contextos desfavorecidos. Por
+  eso se reporta el recall junto a la exactitud.
+- **Uso**: estimación estadística con fines educativos y de análisis agregado.
+  No debe usarse para decidir admisiones, becas ni para etiquetar a personas.
 """
     METRICS_MD_PATH.write_text(markdown, encoding="utf-8")
     print(f"OK evaluate: ROC-AUC={metrics['roc_auc']:.4f} accuracy={metrics['accuracy']:.4f}")

@@ -5,8 +5,8 @@ stages:
     deps:
     - path: params.yaml
       hash: md5
-      md5: 384ddbb89eed31b21a9e74381aa646ae
-      size: 297
+      md5: 71c7e038fefbd36f15887f093c273974
+      size: 323
       isexec: true
     - path: src/saber11_ml_service/config.py
       hash: md5
@@ -40,8 +40,8 @@ stages:
       isexec: true
     - path: params.yaml
       hash: md5
-      md5: 384ddbb89eed31b21a9e74381aa646ae
-      size: 297
+      md5: 71c7e038fefbd36f15887f093c273974
+      size: 323
       isexec: true
     - path: src/saber11_ml_service/config.py
       hash: md5
@@ -75,4 +75,86 @@ stages:
       hash: md5
       md5: 99955ffd79b6d2b570c077c8aabd05c6
       size: 864
+      isexec: true
+  train:
+    cmd: uv run python -m saber11_ml_service.modeling.train
+    deps:
+    - path: data/processed/train.parquet
+      hash: md5
+      md5: 8ad5047d825f3839b64c63f19c66f4a9
+      size: 88574
+      isexec: true
+    - path: params.yaml
+      hash: md5
+      md5: 71c7e038fefbd36f15887f093c273974
+      size: 323
+      isexec: true
+    - path: src/saber11_ml_service/features.py
+      hash: md5
+      md5: 88236c398e91033b3ca1d25c9a5dd77d
+      size: 5028
+      isexec: true
+    - path: src/saber11_ml_service/modeling/train.py
+      hash: md5
+      md5: cca645e8c13fdfda9c946237cb4e088d
+      size: 3017
+      isexec: true
+    params:
+      params.yaml:
+        prepare:
+          test_size: 0.2
+          random_state: 42
+          target: punt_global
+          threshold: 300
+        train:
+          max_iter: 250
+          learning_rate: 0.06
+          max_leaf_nodes: 31
+          l2_regularization: 1.0
+          random_state: 42
+          decision_threshold: 0.5
+    outs:
+    - path: models/model.joblib
+      hash: md5
+      md5: c79d2d5b44c3567ef2d5522e216b0788
+      size: 245587
+      isexec: true
+  evaluate:
+    cmd: uv run python -m saber11_ml_service.modeling.evaluate
+    deps:
+    - path: data/processed/test.parquet
+      hash: md5
+      md5: c20bea5efeafe442a8abf80ee7202b92
+      size: 30261
+      isexec: true
+    - path: models/model.joblib
+      hash: md5
+      md5: c79d2d5b44c3567ef2d5522e216b0788
+      size: 245587
+      isexec: true
+    - path: params.yaml
+      hash: md5
+      md5: 71c7e038fefbd36f15887f093c273974
+      size: 323
+      isexec: true
+    - path: src/saber11_ml_service/features.py
+      hash: md5
+      md5: 88236c398e91033b3ca1d25c9a5dd77d
+      size: 5028
+      isexec: true
+    - path: src/saber11_ml_service/modeling/evaluate.py
+      hash: md5
+      md5: 4357964e72d9ed1698cd47cbdcc6a325
+      size: 5247
+      isexec: true
+    outs:
+    - path: reports/metrics.json
+      hash: md5
+      md5: c386968197470cc83ed20197beb3ff5e
+      size: 440
+      isexec: true
+    - path: reports/metrics.md
+      hash: md5
+      md5: f547607855270ce3e751e25d57647ec0
+      size: 1290
       isexec: true

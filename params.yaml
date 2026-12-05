@@ -15,3 +15,4 @@ train:
   max_leaf_nodes: 31
   l2_regularization: 1.0
   random_state: 42
+  decision_threshold: 0.5
