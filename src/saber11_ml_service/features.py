@@ -20,6 +20,7 @@ import pandas as pd
 from sklearn.model_selection import train_test_split
 
 from saber11_ml_service.config import (
+    CATEGORICAL_FEATURES,
     FEATURE_COLUMNS,
     FIGURES_DIR,
     RAW_PATH,
@@ -75,12 +76,42 @@ def build_features(df: pd.DataFrame) -> pd.DataFrame:
     Las columnas categóricas se limpian con `_clean_category` para que el
     OneHotEncoder reciba valores estables.
     """
-    raise NotImplementedError("TODO: implementa build_features (ver docstring)")
+    result = df.copy()
+
+    def raw(column: str) -> pd.Series:
+        # Una columna ausente se trata como nula en todas las filas.
+        if column in result.columns:
+            return result[column]
+        return pd.Series([None] * len(result), index=result.index, dtype="object")
+
+    for column in CATEGORICAL_FEATURES:
+        result[column] = _clean_category(raw(column))
+
+    estrato = _clean_category(raw("fami_estratovivienda"))
+    result["estrato"] = (
+        pd.to_numeric(estrato.str.extract(r"^Estrato ([1-6])$", expand=False), errors="coerce")
+        .fillna(0)
+        .astype(int)
+    )
+
+    result["educacion_madre_nivel"] = (
+        _clean_category(raw("fami_educacionmadre")).map(EDUCATION_LEVEL).astype(float)
+    )
+    result["educacion_padre_nivel"] = (
+        _clean_category(raw("fami_educacionpadre")).map(EDUCATION_LEVEL).astype(float)
+    )
+    result["personas_hogar"] = (
+        _clean_category(raw("fami_personashogar")).map(HOUSEHOLD_SIZE).astype(float)
+    )
+    result["tiene_computador"] = (_clean_category(raw("fami_tienecomputador")) == "Si").astype(int)
+    result["tiene_internet"] = (_clean_category(raw("fami_tieneinternet")) == "Si").astype(int)
+    return result
 
 
 def build_target(df: pd.DataFrame, threshold: float) -> pd.Series:
     """Convierte `punt_global` en 0/1 usando el umbral (por defecto 300)."""
-    raise NotImplementedError("TODO: implementa build_target")
+    score = pd.to_numeric(df[TARGET_COLUMN], errors="coerce")
+    return (score >= threshold).astype(int).rename(TARGET_NAME)
 
 
 def main() -> None:

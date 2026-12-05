@@ -1,0 +1,78 @@
+schema: '2.0'
+stages:
+  ingest:
+    cmd: uv run python -m saber11_ml_service.dataset
+    deps:
+    - path: params.yaml
+      hash: md5
+      md5: 384ddbb89eed31b21a9e74381aa646ae
+      size: 297
+      isexec: true
+    - path: src/saber11_ml_service/config.py
+      hash: md5
+      md5: f4c0367ea0d0093a423101aa6576d060
+      size: 2583
+      isexec: true
+    - path: src/saber11_ml_service/dataset.py
+      hash: md5
+      md5: 8a66749e52bb7b641652b613c4de08ea
+      size: 3796
+      isexec: true
+    params:
+      params.yaml:
+        ingest:
+          source: https://www.datos.gov.co/resource/kgxf-xxbe.json
+          periodo: '20221'
+          limit: 25000
+    outs:
+    - path: data/raw/saber11_20221.csv
+      hash: md5
+      md5: 1036a9611996e4dec82cdbe6b4bf0399
+      size: 2333993
+      isexec: true
+  prepare:
+    cmd: uv run python -m saber11_ml_service.features
+    deps:
+    - path: data/raw/saber11_20221.csv
+      hash: md5
+      md5: 1036a9611996e4dec82cdbe6b4bf0399
+      size: 2333993
+      isexec: true
+    - path: params.yaml
+      hash: md5
+      md5: 384ddbb89eed31b21a9e74381aa646ae
+      size: 297
+      isexec: true
+    - path: src/saber11_ml_service/config.py
+      hash: md5
+      md5: f4c0367ea0d0093a423101aa6576d060
+      size: 2583
+      isexec: true
+    - path: src/saber11_ml_service/features.py
+      hash: md5
+      md5: 88236c398e91033b3ca1d25c9a5dd77d
+      size: 5028
+      isexec: true
+    params:
+      params.yaml:
+        prepare:
+          test_size: 0.2
+          random_state: 42
+          target: punt_global
+          threshold: 300
+    outs:
+    - path: data/processed/test.parquet
+      hash: md5
+      md5: c20bea5efeafe442a8abf80ee7202b92
+      size: 30261
+      isexec: true
+    - path: data/processed/train.parquet
+      hash: md5
+      md5: 8ad5047d825f3839b64c63f19c66f4a9
+      size: 88574
+      isexec: true
+    - path: reports/figures/target_distribution.svg
+      hash: md5
+      md5: 99955ffd79b6d2b570c077c8aabd05c6
+      size: 864
+      isexec: true

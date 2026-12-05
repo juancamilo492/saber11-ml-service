@@ -56,24 +56,25 @@ consumen el entrenamiento y la API.
 
 ### Preparación
 
-- [ ] T001 Ejecutar `uv sync` y `uv run pytest` en la raíz del repo; registrar en este archivo que las pruebas fallan con `NotImplementedError` (punto de partida rojo esperado) y confirmar que `.dvc/` existe (DVC ya inicializado)
+- [X] T001 Ejecutar `uv sync` y `uv run pytest` en la raíz del repo; registrar en este archivo que las pruebas fallan con `NotImplementedError` (punto de partida rojo esperado) y confirmar que `.dvc/` existe (DVC ya inicializado)
+  - Registro: `uv run pytest` → 5 failed (`test_features.py`) y 6 errors (`test_api.py`), todos por `NotImplementedError`. `.dvc/` existe.
 
 ### Features y target (`src/saber11_ml_service/features.py`)
 
-- [ ] T002 [P] Implementar `build_features(df)` en `src/saber11_ml_service/features.py`: devolver una copia de `df` (conservando columnas ajenas como `punt_global`) con las 6 `CATEGORICAL_FEATURES` limpiadas con `_clean_category` y las 6 `NUMERIC_FEATURES` derivadas según `data-model.md` §3 (`Features.estrato`, `Features.educacion_madre_nivel`, `Features.educacion_padre_nivel`, `Features.personas_hogar`, `Features.tiene_computador`, `Features.tiene_internet`) y `research.md` R2; si falta una columna de `RAW_FEATURES` en `df`, tratarla como nula
-- [ ] T003 [P] Implementar `build_target(df, threshold)` en `src/saber11_ml_service/features.py` según `data-model.md` §4 (`Target.alto_desempeno`) y `research.md` R3: `pd.to_numeric(df["punt_global"], errors="coerce") >= threshold` como `int`, Serie con nombre `alto_desempeno`
-- [ ] T004 Ejecutar `uv run pytest tests/test_features.py` y dejarlo en verde sin tocar `tests/` (depende de T002 y T003)
+- [X] T002 [P] Implementar `build_features(df)` en `src/saber11_ml_service/features.py`: devolver una copia de `df` (conservando columnas ajenas como `punt_global`) con las 6 `CATEGORICAL_FEATURES` limpiadas con `_clean_category` y las 6 `NUMERIC_FEATURES` derivadas según `data-model.md` §3 (`Features.estrato`, `Features.educacion_madre_nivel`, `Features.educacion_padre_nivel`, `Features.personas_hogar`, `Features.tiene_computador`, `Features.tiene_internet`) y `research.md` R2; si falta una columna de `RAW_FEATURES` en `df`, tratarla como nula
+- [X] T003 [P] Implementar `build_target(df, threshold)` en `src/saber11_ml_service/features.py` según `data-model.md` §4 (`Target.alto_desempeno`) y `research.md` R3: `pd.to_numeric(df["punt_global"], errors="coerce") >= threshold` como `int`, Serie con nombre `alto_desempeno`
+- [X] T004 Ejecutar `uv run pytest tests/test_features.py` y dejarlo en verde sin tocar `tests/` (depende de T002 y T003)
 
 ### Ingesta (`src/saber11_ml_service/dataset.py`)
 
-- [ ] T005 [P] Implementar `build_query(params)` en `src/saber11_ml_service/dataset.py` según `contracts/artifacts.md` y `research.md` R1: `$select` = `RAW_FEATURES` + `TARGET_COLUMN` (de `config.py`), `$where=periodo='<params["periodo"]>'`, `$order=:id`, `$limit=<params["limit"]>`; nunca seleccionar `punt_*` por área ni identificadores (`data-model.md` §1)
-- [ ] T006 Implementar `download_dataset(params)` en `src/saber11_ml_service/dataset.py` según `research.md` R1: `httpx.get(params["source"], params=build_query(params), timeout=TIMEOUT_SECONDS)`, hasta `RETRIES` intentos con espera creciente, cabecera `X-App-Token` solo si existe `SOCRATA_APP_TOKEN` en el entorno (sin imprimir el token), `RuntimeError` explicativo si la respuesta trae 0 filas; devuelve `pd.DataFrame` (depende de T005)
-- [ ] T007 Implementar `validate(df)` en `src/saber11_ml_service/dataset.py`: `ValueError` con la lista de columnas faltantes si no están las 13 columnas de `data-model.md` §1 (`RAW_FEATURES` + `punt_global`) y `ValueError` si hay menos filas que una constante de módulo `MIN_ROWS = 1_000`
+- [X] T005 [P] Implementar `build_query(params)` en `src/saber11_ml_service/dataset.py` según `contracts/artifacts.md` y `research.md` R1: `$select` = `RAW_FEATURES` + `TARGET_COLUMN` (de `config.py`), `$where=periodo='<params["periodo"]>'`, `$order=:id`, `$limit=<params["limit"]>`; nunca seleccionar `punt_*` por área ni identificadores (`data-model.md` §1)
+- [X] T006 Implementar `download_dataset(params)` en `src/saber11_ml_service/dataset.py` según `research.md` R1: `httpx.get(params["source"], params=build_query(params), timeout=TIMEOUT_SECONDS)`, hasta `RETRIES` intentos con espera creciente, cabecera `X-App-Token` solo si existe `SOCRATA_APP_TOKEN` en el entorno (sin imprimir el token), `RuntimeError` explicativo si la respuesta trae 0 filas; devuelve `pd.DataFrame` (depende de T005)
+- [X] T007 Implementar `validate(df)` en `src/saber11_ml_service/dataset.py`: `ValueError` con la lista de columnas faltantes si no están las 13 columnas de `data-model.md` §1 (`RAW_FEATURES` + `punt_global`) y `ValueError` si hay menos filas que una constante de módulo `MIN_ROWS = 1_000`
 
 ### Verificación de la fase 1
 
-- [ ] T008 Ejecutar `uv run dvc repro ingest prepare` y comprobar: salida `OK ingest: ~20,049 filas` y `OK prepare: train=~16,039 test=~4,010 positivos_train=~45%`; existen `dvc.lock`, `data/processed/train.parquet` y `data/processed/test.parquet`; el target tiene ambas clases. Si la descarga falla, copiar el CSV de respaldo del facilitador a `data/raw/saber11_20221.csv` y ejecutar `uv run dvc repro prepare`. Pegar aquí la salida como evidencia
-- [ ] T009 Verificar que no hay fuga: `uv run python -c "from saber11_ml_service.config import FEATURE_COLUMNS; print(FEATURE_COLUMNS)"` no lista ningún `punt_*`; revisar `git status` (no deben aparecer `data/raw/*` ni `data/processed/*`) y hacer commit `feat: implementa ingesta y features (fase de datos)` con `src/saber11_ml_service/dataset.py`, `src/saber11_ml_service/features.py` y `dvc.lock`
+- [X] T008 Ejecutar `uv run dvc repro ingest prepare` y comprobar: salida `OK ingest: ~20,049 filas` y `OK prepare: train=~16,039 test=~4,010 positivos_train=~45%`; existen `dvc.lock`, `data/processed/train.parquet` y `data/processed/test.parquet`; el target tiene ambas clases. Si la descarga falla, copiar el CSV de respaldo del facilitador a `data/raw/saber11_20221.csv` y ejecutar `uv run dvc repro prepare`. Pegar aquí la salida como evidencia
+- [X] T009 Verificar que no hay fuga: `uv run python -c "from saber11_ml_service.config import FEATURE_COLUMNS; print(FEATURE_COLUMNS)"` no lista ningún `punt_*`; revisar `git status` (no deben aparecer `data/raw/*` ni `data/processed/*`) y hacer commit `feat: implementa ingesta y features (fase de datos)` con `src/saber11_ml_service/dataset.py`, `src/saber11_ml_service/features.py` y `dvc.lock`
 
 **Checkpoint DATA ✅**: `uv run pytest tests/test_features.py` verde y `uv run dvc repro ingest prepare` termina con `OK prepare`.
 
@@ -174,6 +175,14 @@ reproducibilidad.
 Completar durante T008, T015, T024, T030 y T033.
 
 ```text
+# Fase 1 — uv run pytest tests/test_features.py
+5 passed in 0.26s
+
+# Fase 1 — uv run dvc repro ingest prepare
+OK ingest: 20,049 filas -> data/raw/saber11_20221.csv
+OK prepare: train=16,039 test=4,010 positivos_train=45.1%
+(train: 0=8800, 1=7239 · test: 0=2200, 1=1810)
+
 # uv run pytest
 (pegar resumen)
 
