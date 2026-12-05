@@ -14,6 +14,12 @@
   partición MUST vivir en `params.yaml`, no en el código.
 - Datos crudos, datos procesados y artefactos de modelo MUST gestionarse con
   DVC y NUNCA versionarse directamente en git.
+- Excepción única: `models/model.joblib` MAY versionarse en git para permitir
+  el despliegue de un clic del taller (ver el comentario en `.gitignore`).
+  Sigue siendo una salida de la etapa `train` de `dvc.yaml` (`cache: false`)
+  con su hash en `dvc.lock`; MUST generarse solo con `uv run dvc repro`, nunca
+  editarse a mano ni copiarse de otra fuente. Ningún otro dato ni artefacto
+  de modelo queda cubierto por esta excepción.
 - Cualquier persona MUST poder regenerar el modelo y sus métricas desde un
   clon limpio con `uv sync` y `uv run dvc repro`.
 
@@ -111,7 +117,8 @@ Razón: "funciona en mi máquina" no es evidencia; un 200 y una métrica sí.
   para lo que aplique.
 - Cada tarea o fase cerrada se registra en un commit pequeño con mensaje
   claro en español, revisando antes `git status` para excluir datos,
-  modelos, secretos y cachés.
+  modelos (salvo la excepción de `models/model.joblib` del principio I),
+  secretos y cachés.
 - Puertas de calidad antes de dar por terminada una fase: pruebas verdes,
   pipeline DVC reproducible, sin columnas prohibidas en las features y, para
   las fases de API o despliegue, evidencia de HTTP 200.
@@ -130,4 +137,13 @@ Razón: "funciona en mi máquina" no es evidencia; un 200 y una métrica sí.
   incompatible; MINOR para añadir principios o secciones o ampliar guías de
   forma material; PATCH para aclaraciones y correcciones de redacción.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-05 | **Last Amended**: 2026-12-05
+**Version**: 1.1.0 | **Ratified**: 2026-12-05 | **Last Amended**: 2026-12-05
+
+### Historial de enmiendas
+
+- **1.1.0** (2026-12-05) — MINOR. Principio I: se añade la excepción única
+  que permite versionar `models/model.joblib` en git para el despliegue de un
+  clic del taller; se ajusta en consecuencia la puerta de `git status` del
+  flujo de trabajo. Impacto: `plan.md` y `research.md` (R10) de
+  `specs/001-saber11-prediction-service/`; sin impacto en `tests/`.
+- **1.0.0** (2026-12-05) — Ratificación inicial.

@@ -80,14 +80,16 @@ jq '.cole_calendario = "C"' tests/payload.json | \
   curl -s -X POST localhost:8000/predict -H "Content-Type: application/json" -d @-
 ```
 
-## 4. Modo degradado (caso borde)
+## 4. Modelo ausente: la app no arranca (caso borde)
 
 ```bash
 MODEL_PATH=/tmp/no-existe.joblib uv run uvicorn saber11_ml_service.api.main:app --port 8001
-curl -s localhost:8001/health          # 200, status: degraded, model_loaded: false
-curl -s -o /dev/null -w "%{http_code}\n" -X POST localhost:8001/predict \
-  -H "Content-Type: application/json" -d @tests/payload.json   # 503
+echo $?   # distinto de 0
 ```
+
+Esperado: el proceso termina sin quedar escuchando; el log muestra
+`Application startup failed` y un error que dice que no existe el modelo y que
+se ejecute `uv run dvc repro`.
 
 ## 5. Contenedor (US3, SC-006)
 

@@ -117,22 +117,30 @@ constitución.
   sobre estudiantes de contextos desfavorecidos; por eso se reporta recall y
   se insiste en que la etiqueta no sirve para decisiones individuales.
 
-## R7. Carga del modelo y modo degradado
+## R7. Carga del modelo: fallar temprano
 
-- **Decision**: en el `lifespan`, cargar `ModelService`; si falla
-  (`FileNotFoundError`, archivo corrupto u otra excepción de carga),
-  registrar un mensaje con la instrucción `uv run dvc repro` y dejar
-  `app.state.model = None`. Entonces `GET /health` responde **200** con
-  `status="degraded"`, `model_loaded=false` y `model_version` de `Settings`;
-  `POST /predict` responde **503** con un mensaje claro; `GET /model`
-  responde 503.
-- **Rationale**: el spec (caso borde "Modelo no disponible") exige que
-  `/health` lo indique y que `/predict` nunca invente una probabilidad; el
-  TODO del starter en `main.py` pide 200 + `degraded`. Se prefiere esto al
-  "fallar temprano" del docstring porque el spec manda.
-- **Trade-off**: el healthcheck de Docker (`urlopen` sobre `/health`) marcará
-  el contenedor como `healthy` aunque esté degradado; se acepta porque el
-  cuerpo de `/health` lo dice explícitamente y el quickstart lo verifica.
+- **Decision**: el `lifespan` carga `ModelService` y **no captura** el fallo:
+  si el archivo no existe, `ModelService` ya lanza `FileNotFoundError` con el
+  mensaje "Ejecuta `uv run dvc repro` antes de iniciar la API"; si existe
+  pero no se puede cargar (corrupto o sin la clave `pipeline`), la excepción
+  se re-lanza como `RuntimeError` con un mensaje que también indica ejecutar
+  `uv run dvc repro`. Uvicorn aborta el arranque ("Application startup
+  failed") y el proceso termina con código distinto de 0. Mientras la app
+  esté en ejecución, el modelo siempre está cargado: `GET /health` responde
+  `status="ok"` y `model_loaded=true`; no hay respuestas 503 por modelo
+  ausente.
+- **Rationale**: decisión de la persona usuaria, alineada con el docstring de
+  `api/main.py` ("si falta `models/model.joblib`, la app debe fallar temprano
+  con un mensaje que diga cómo generarlo") y con el caso borde del spec
+  actualizado. Un servicio que no puede predecir no debe parecer disponible.
+- **Consecuencias**: el literal `"degraded"` de `HealthResponse` queda en
+  `schemas.py` (no se modifica) pero no se usa. En Docker, la imagen ya no se
+  construye sin el modelo (`COPY models/model.joblib`); si el archivo de la
+  imagen fuera inválido, el contenedor terminaría y `compose ps` lo mostraría
+  reiniciándose, con el mensaje en `docker compose logs api`.
+- **Alternatives considered**: arrancar en modo degradado con `/health` 200 +
+  `model_loaded=false` y `/predict` 503 (rechazada: oculta el fallo detrás
+  de un contenedor "healthy").
 
 ## R8. Errores, privacidad y disclaimer
 
@@ -164,16 +172,20 @@ constitución.
 
 ## R10. Versionado de artefactos (git vs DVC)
 
-- **Decision**: `models/model.joblib` **no** se commitea en git; se regenera
-  con `uv run dvc repro` y su hash queda en `dvc.lock` (que sí se versiona).
-  Se elimina la excepción `!models/model.joblib` de `.gitignore`.
-  `reports/metrics.json` y `reports/metrics.md` sí pueden versionarse como
-  evidencia (son métricas, no datos ni modelos).
-- **Rationale**: la constitución (principio I) prohíbe versionar artefactos de
-  modelo en git; el `.gitignore` del starter lo permitía para el deploy en
-  Render de un clic, que el spec deja como apoyo fuera de alcance.
-- **Alternatives considered**: mantener el modelo en git (viola el principio
-  I); remoto DVC (requiere credenciales; fuera de alcance del taller).
+- **Decision**: se mantiene el `.gitignore` del starter sin cambios:
+  `models/model.joblib` **se versiona en git** (excepción `!models/model.joblib`)
+  junto con `dvc.lock`, `reports/metrics.json` y `reports/metrics.md`. El
+  modelo sigue siendo la salida de la etapa `train` (`cache: false`); solo se
+  commitea después de regenerarlo con `uv run dvc repro`, y nunca se edita a
+  mano ni se copia de otra fuente. Datos crudos y procesados siguen fuera de
+  git.
+- **Rationale**: el facilitador versiona el modelo a propósito para el
+  despliegue de un clic (comentario en `.gitignore`). La constitución v1.1.0
+  (principio I) documenta esta como la **única** excepción a "artefactos de
+  modelo fuera de git".
+- **Alternatives considered**: sacar el modelo de git y depender solo de
+  `dvc repro` (rompe el despliegue de un clic del taller); remoto DVC
+  (requiere credenciales; fuera de alcance).
 
 ## R11. Docker Compose en WSL
 

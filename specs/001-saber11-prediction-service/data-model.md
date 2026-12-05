@@ -88,9 +88,11 @@ Dict serializado con `joblib` (contrato en `contracts/artifacts.md`):
 | `training_rows` | `int` | `len(X_train)` |
 | `params` | `dict` | `params.train` |
 
-Ciclo de vida: generado por `dvc repro train` → cargado una vez por la API
-(`lifespan`) → solo lectura. Estados de la API: **cargado** (`status="ok"`) o
-**no disponible** (`status="degraded"`, `/predict` → 503).
+Ciclo de vida: generado por `dvc repro train` → versionado en git (excepción
+del principio I, constitución v1.1.0) → cargado una vez por la API
+(`lifespan`) → solo lectura. Si falta o no se puede cargar, la API **no
+arranca** y el error indica ejecutar `uv run dvc repro`; por tanto, con la
+API en ejecución el modelo siempre está cargado (`status="ok"`).
 
 ## 6. Métricas (`reports/metrics.json`)
 

@@ -26,7 +26,7 @@ empaqueta en WSL. Decisiones detalladas en [research.md](./research.md).
 
 **Primary Dependencies**: scikit-learn (HistGradientBoostingClassifier), pandas, pyarrow, joblib, FastAPI + Pydantic v2, uvicorn, httpx, PyYAML; dev: DVC, pytest, ruff (todas ya en `pyproject.toml` / `uv.lock`)
 
-**Storage**: archivos — CSV crudo y parquet (DVC, no git), `models/model.joblib` (salida DVC `cache: false`, no git), `reports/metrics.{json,md}`. Sin base de datos; las predicciones no se almacenan.
+**Storage**: archivos — CSV crudo y parquet (DVC, no git), `models/model.joblib` (salida DVC `cache: false`, versionada en git por la excepción del principio I), `reports/metrics.{json,md}`. Sin base de datos; las predicciones no se almacenan.
 
 **Testing**: pytest (`uv run pytest`); pruebas de contrato existentes `tests/test_features.py`, `tests/test_api.py` con modelo sintético (`tests/conftest.py`)
 
@@ -46,7 +46,7 @@ empaqueta en WSL. Decisiones detalladas en [research.md](./research.md).
 
 | Principio | Cómo lo cumple el plan | Estado |
 |---|---|---|
-| I. Reproducibilidad uv + DVC | Todo con `uv run`; dependencias ya fijadas en `uv.lock`; 4 etapas en `dvc.yaml` sin cambios; hiperparámetros, semilla, split, umbral de puntaje y **umbral de decisión** en `params.yaml` (R5); datos y modelo fuera de git (R10); `uv sync && uv run dvc repro` regenera todo | ✅ (con R5 y R10) |
+| I. Reproducibilidad uv + DVC | Todo con `uv run`; dependencias ya fijadas en `uv.lock`; 4 etapas en `dvc.yaml` sin cambios; hiperparámetros, semilla, split, umbral de puntaje y **umbral de decisión** en `params.yaml` (R5); datos fuera de git; `models/model.joblib` en git como única excepción documentada en la constitución v1.1.0 (R10); `uv sync && uv run dvc repro` regenera todo | ✅ (con R5 y R10) |
 | II. Contrato HTTP estable | `/`, `/health`, `/model`, `/predict` según `contracts/openapi.yaml`; `StudentProfile` con `extra="forbid"` y `Literal["Si","No"]`; respuesta con `label`, `probability`, `model_version`, `disclaimer` | ✅ |
 | III. Pruebas como contrato | No se toca `tests/`; `uv run pytest` en verde al cerrar cada fase; las pruebas cubren features, target, endpoints y 422 | ✅ |
 | IV. Uso ético | Sin identificadores (campos extra → 422); no se registran payloads; disclaimer FR-008 en cada predicción y en `/model`; umbral y referencia 300 en `/model`; limitaciones en `reports/metrics.md` | ✅ |
@@ -54,13 +54,13 @@ empaqueta en WSL. Decisiones detalladas en [research.md](./research.md).
 | VI. HTTP 200 + métrica | `reports/metrics.json` con ROC-AUC y `baseline_accuracy`; evidencia de 200 en `/health` y `/predict` registrada en `tasks.md` (quickstart §6) | ✅ |
 | Restricciones técnicas | scikit-learn, FastAPI + Pydantic, DVC, Docker Compose en WSL; `.env` fuera de git y de la imagen | ✅ |
 
-**Resultado pre-research**: PASA. Dos desviaciones del starter respecto de la
-constitución se corrigen en el diseño (ver Complexity Tracking).
+**Resultado pre-research**: PASA (contra la constitución v1.1.0). El umbral
+de decisión pasa a `params.yaml` (ver Complexity Tracking).
 
 **Re-check post-diseño (Phase 1)**: PASA. `data-model.md` y los contratos no
 introducen columnas nuevas en `FEATURE_COLUMNS`, mantienen el contrato HTTP
-del starter (se añade `input_fields` en `/model`, aditivo) y el modo degradado
-nunca devuelve probabilidades inventadas.
+del starter (se añade `input_fields` en `/model`, aditivo) y, sin modelo, la
+API no arranca, así que nunca devuelve probabilidades inventadas.
 
 ## Project Structure
 
@@ -88,10 +88,10 @@ Estructura Cookiecutter Data Science existente. Se marca qué se toca.
 ```text
 params.yaml                        # + train.decision_threshold (única adición)
 dvc.yaml                           # sin cambios
-.gitignore                         # quitar excepción !models/model.joblib
+.gitignore                         # sin cambios (mantiene !models/model.joblib)
 Dockerfile, compose.yaml           # sin cambios
 data/{raw,processed}/              # salidas DVC (no git)
-models/model.joblib                # salida DVC (no git)
+models/model.joblib                # salida DVC, versionada en git (excepción, R10)
 reports/metrics.json, metrics.md   # salidas DVC (evidencia)
 src/saber11_ml_service/
 ├── config.py                      # sin cambios (FEATURE_COLUMNS, Settings)
@@ -104,7 +104,7 @@ src/saber11_ml_service/
 └── api/
     ├── schemas.py                 # sin cambios
     ├── model.py                   # sin cambios funcionales (umbral del artefacto, R5)
-    ├── main.py                    # implementar /, /health, /model, /predict, lifespan degradado, DISCLAIMER
+    ├── main.py                    # implementar /, /health, /model, /predict, lifespan que falla temprano, DISCLAIMER
     └── static/index.html          # sin cambios
 tests/                             # NO se modifica (contrato)
 ```
@@ -118,11 +118,11 @@ organiza en fases que coinciden con las etapas del starter y de la guía:
 
 ## Complexity Tracking
 
-No hay violaciones de la constitución en el diseño final. Se registran los
-ajustes al starter que la constitución obliga a hacer:
+No hay violaciones de la constitución v1.1.0 en el diseño. Se registran las
+decisiones que se apartan del starter o que motivaron la enmienda:
 
-| Ajuste | Por qué es necesario | Alternativa más simple rechazada porque |
+| Decisión | Por qué es necesaria | Alternativa rechazada porque |
 |---|---|---|
-| Añadir `train.decision_threshold: 0.5` a `params.yaml` | Principio I exige que todo umbral viva en `params.yaml`; hoy 0,5 está fijo en `train.py` y en `Settings` | Dejarlo en código viola el principio I; no se cambia ninguna clave existente |
-| Dejar de versionar `models/model.joblib` en git (`.gitignore`) | Principio I prohíbe versionar artefactos de modelo en git; el starter lo permitía para deploy en Render | El deploy en Render queda fuera de alcance según el spec; Docker Compose local usa el modelo generado por `dvc repro` |
-| `/health` 200 con `status="degraded"` en vez de fallar al arrancar sin modelo | Caso borde del spec: `/health` debe indicar `model_loaded: false` y `/predict` dar error claro (503) | El "fallar temprano" del docstring de `main.py` impediría que `/health` responda |
+| Añadir `train.decision_threshold: 0.5` a `params.yaml` (aprobado) | Principio I exige que todo umbral viva en `params.yaml`; hoy 0,5 está fijo en `train.py` y en `Settings` | Dejarlo en código viola el principio I; no se cambia ninguna clave existente |
+| Versionar `models/model.joblib` en git (`.gitignore` del starter sin cambios) | El facilitador lo versiona a propósito para el despliegue de un clic; la constitución v1.1.0 lo documenta como única excepción del principio I | Sacarlo de git rompería el despliegue del taller |
+| Sin modelo, la API no arranca (error que indica `uv run dvc repro`) | Decisión aprobada, alineada con el docstring de `api/main.py` y el caso borde del spec | Un modo degradado (`/health` 200 + `/predict` 503) ocultaría el fallo detrás de un contenedor "healthy" |

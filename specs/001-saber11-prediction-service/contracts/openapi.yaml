@@ -25,9 +25,11 @@ paths:
       responses:
         "200":
           description: >
-            Siempre 200 si el proceso responde. Con el modelo cargado,
-            status=ok y model_loaded=true; si no, status=degraded y
-            model_loaded=false.
+            200 con status=ok y model_loaded=true. La API solo arranca si el
+            modelo se cargó; sin modelo el proceso no inicia (error que
+            indica ejecutar `uv run dvc repro`), así que no hay estado
+            degradado. El literal "degraded" del esquema existe en
+            schemas.py pero no se usa.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/HealthResponse" }
@@ -46,11 +48,6 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ModelInfo" }
-        "503":
-          description: Modelo no cargado.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorDetail" }
   /predict:
     post:
       tags: [predicción]
@@ -96,8 +93,6 @@ paths:
             tipo inválido, valor distinto de Si/No en fami_tienecomputador o
             fami_tieneinternet, cuerpo vacío o JSON mal formado; o error del
             modelo con datos inválidos (mensaje genérico, sin datos del perfil).
-        "503":
-          description: Modelo no cargado; nunca se devuelve una probabilidad inventada.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorDetail" }

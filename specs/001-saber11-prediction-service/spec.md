@@ -123,9 +123,10 @@ valor ya existe ejecutándolo localmente.
 - **Respuestas "No sabe" en educación de los padres**: se tratan como dato
   faltante (sin nivel ordinal) y la predicción sigue siendo posible.
 - **"Sin Estrato"**: se interpreta como estrato 0, no como error.
-- **Modelo no disponible al arrancar** (archivo ausente o corrupto):
-  `GET /health` lo indica (`model_loaded: false`) y `POST /predict` responde
-  con un error del servidor claro, nunca con una probabilidad inventada.
+- **Modelo no disponible al arrancar** (archivo ausente o corrupto): el
+  servicio no arranca; falla al iniciar con un error claro que indica
+  ejecutar `uv run dvc repro`. Nunca queda sirviendo sin modelo ni devuelve
+  una probabilidad inventada.
 - **Error interno al predecir con datos inválidos para el modelo**: responde
   HTTP 422 con un mensaje que no expone datos del perfil.
 - **Cuerpo vacío o JSON mal formado**: HTTP 422.

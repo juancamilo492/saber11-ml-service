@@ -21,8 +21,11 @@ starter las orquestan; ver `data-model.md` para los campos.
   version, trained_at, training_rows, params` (ver `data-model.md` §5).
 - `pipeline.predict_proba(build_features(df)[features])[:, 1]` es la única
   forma de inferir; la API no reimplementa limpieza ni codificación.
-- Gestionado por DVC (`cache: false`), **no versionado en git**; su hash queda
-  en `dvc.lock`.
+- Salida DVC (`cache: false`) con su hash en `dvc.lock`, y **versionado en
+  git** como única excepción del principio I (constitución v1.1.0). Solo se
+  commitea tras regenerarlo con `uv run dvc repro`.
+- Si falta o no se puede cargar, la API no arranca: error con la instrucción
+  `uv run dvc repro`.
 
 ## `reports/metrics.json` y `reports/metrics.md`
 
