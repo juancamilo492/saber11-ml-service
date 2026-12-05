@@ -36,3 +36,4 @@ reports/*
 
 # MkDocs
 site/
+.claude/settings.local.json
