@@ -161,10 +161,10 @@ root ni secretos (FR-013).
 **Purpose**: README del equipo, evidencia registrada y verificación final de
 reproducibilidad.
 
-- [ ] T032 [P] Actualizar `README.md` (guía §7): qué hace el servicio; requisitos (WSL, uv, Docker); comandos `uv sync`, `uv run dvc repro`, `uv run pytest`, `docker compose up --build`; cómo verificar el 200 con `curl`; umbral de decisión (0,5: `params.yaml → train.decision_threshold` para las métricas y `DECISION_THRESHOLD` para la API; si se cambia uno, cambiar el otro) y referencia 300; métricas obtenidas (ROC-AUC y línea base de `reports/metrics.json`); nota ética (disclaimer FR-008, sin puntajes por área, sin identificadores). Quitar las secciones del starter que ya no aplican (tabla de TODO, enlace a la solución)
-- [ ] T033 Con el contenedor en ejecución, generar `reports/evidencias.txt` con el bloque de la guía §7 (`docker compose ps`, `curl -i /health`, `curl -i -X POST /predict`) y copiar aquí, en la sección **Evidencia**, la primera línea de cada `curl` y el `roc_auc` (principio VI); después `docker compose down`
-- [ ] T034 Verificación final de reproducibilidad: `uv run dvc status` (sin cambios pendientes; un `uv run dvc repro` adicional no reejecuta etapas), `uv run pytest` en verde y `uv run ruff check .` sin errores en los archivos tocados
-- [ ] T035 Revisar `git status` (sin `data/`, `.env` ni cachés; `reports/evidencias.txt` queda fuera de git por `.gitignore`) y hacer commit `docs: actualiza README y registra evidencia del HTTP 200` con `README.md` y `specs/001-saber11-prediction-service/tasks.md`
+- [X] T032 [P] Actualizar `README.md` (guía §7): qué hace el servicio; requisitos (WSL, uv, Docker); comandos `uv sync`, `uv run dvc repro`, `uv run pytest`, `docker compose up --build`; cómo verificar el 200 con `curl`; umbral de decisión (0,5: `params.yaml → train.decision_threshold` para las métricas y `DECISION_THRESHOLD` para la API; si se cambia uno, cambiar el otro) y referencia 300; métricas obtenidas (ROC-AUC y línea base de `reports/metrics.json`); nota ética (disclaimer FR-008, sin puntajes por área, sin identificadores). Quitar las secciones del starter que ya no aplican (tabla de TODO, enlace a la solución)
+- [X] T033 Con el contenedor en ejecución, generar `reports/evidencias.txt` con el bloque de la guía §7 (`docker compose ps`, `curl -i /health`, `curl -i -X POST /predict`) y copiar aquí, en la sección **Evidencia**, la primera línea de cada `curl` y el `roc_auc` (principio VI); después `docker compose down`
+- [X] T034 Verificación final de reproducibilidad: `uv run dvc status` (sin cambios pendientes; un `uv run dvc repro` adicional no reejecuta etapas), `uv run pytest` en verde y `uv run ruff check .` sin errores en los archivos tocados
+- [X] T035 Revisar `git status` (sin `data/`, `.env` ni cachés; `reports/evidencias.txt` queda fuera de git por `.gitignore`) y hacer commit `docs: actualiza README y registra evidencia del HTTP 200` con `README.md` y `specs/001-saber11-prediction-service/tasks.md`
 
 **Checkpoint 200 ✅**: `uv run pytest` verde, `dvc status` limpio y evidencia de `curl` → 200 registrada abajo.
 
@@ -219,6 +219,19 @@ curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/health → 200
 # Fase 4 (Docker) — curl -i -X POST http://localhost:8000/predict -d @tests/payload.json
 HTTP/1.1 200 OK (con disclaimer) · GET / → 200 (demo "Saber 11")
 docker compose exec api id -u → 10001 · /app/.env → sin-env
+
+# Fase 5 (cierre) — reports/evidencias.txt (guía §7, contenedor en ejecución)
+saber11-api   saber11-ml-service:1.0.0   "saber11-api"   api   Up 16 seconds (healthy)   0.0.0.0:8000->8000/tcp
+curl -i http://localhost:8000/health → HTTP/1.1 200 OK
+curl -i -X POST http://localhost:8000/predict -d @tests/payload.json → HTTP/1.1 200 OK
+curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/health → 200
+roc_auc = 0.8676 (baseline_accuracy = 0.5486)
+
+# Fase 5 (cierre) — verificación final de reproducibilidad
+uv run dvc status → Data and pipelines are up to date.
+uv run dvc repro → las 4 etapas "didn't change, skipping"
+uv run ruff check . → All checks passed!
+uv run pytest → 11 passed, 1 warning in 2.83s
 ```
 
 ---
