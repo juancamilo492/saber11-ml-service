@@ -114,26 +114,26 @@ Uvicorn local, `/health` y `/predict` responden 200.
 
 ### Base común de la API
 
-- [ ] T017 [US1] Reescribir la constante `DISCLAIMER` en `src/saber11_ml_service/api/main.py` con el texto de FR-008 / `research.md` R8: "Estimación estadística con fines educativos y de análisis agregado. No debe usarse para decidir admisiones, becas ni para etiquetar a personas." (`data-model.md` §7 `PredictionResponse.disclaimer`)
-- [ ] T018 [US1] Implementar el `lifespan` en `src/saber11_ml_service/api/main.py` según `research.md` R5 y R7: crear `ModelService(app_settings.model_path, app_settings.threshold)` (umbral de la configuración, `DECISION_THRESHOLD`, 0.5 por defecto; `api/model.py` no se modifica y el `decision_threshold` guardado en el artefacto no se usa en la API); dejar propagar `FileNotFoundError`; envolver cualquier otro error de carga (archivo corrupto, sin clave `pipeline`) en `RuntimeError` cuyo mensaje indique ejecutar `uv run dvc repro`; no registrar payloads en ningún log (FR-012)
+- [X] T017 [US1] Reescribir la constante `DISCLAIMER` en `src/saber11_ml_service/api/main.py` con el texto de FR-008 / `research.md` R8: "Estimación estadística con fines educativos y de análisis agregado. No debe usarse para decidir admisiones, becas ni para etiquetar a personas." (`data-model.md` §7 `PredictionResponse.disclaimer`)
+- [X] T018 [US1] Implementar el `lifespan` en `src/saber11_ml_service/api/main.py` según `research.md` R5 y R7: crear `ModelService(app_settings.model_path, app_settings.threshold)` (umbral de la configuración, `DECISION_THRESHOLD`, 0.5 por defecto; `api/model.py` no se modifica y el `decision_threshold` guardado en el artefacto no se usa en la API); dejar propagar `FileNotFoundError`; envolver cualquier otro error de carga (archivo corrupto, sin clave `pipeline`) en `RuntimeError` cuyo mensaje indique ejecutar `uv run dvc repro`; no registrar payloads en ningún log (FR-012)
 
 ### User Story 1 — Estimar la probabilidad (P1)
 
-- [ ] T019 [US1] Implementar `POST /predict` en `src/saber11_ml_service/api/main.py` según `contracts/openapi.yaml` y `data-model.md` §7 (`PredictionResponse.prediction`, `PredictionResponse.label`, `PredictionResponse.probability`, `PredictionResponse.decision_threshold`, `PredictionResponse.score_reference`, `PredictionResponse.model_version`): llamar a `request.app.state.model.predict(profile.model_dump())`, usar la `prediction` que devuelve `ModelService.predict` (ya compara con el umbral **antes** de redondear) y redondear la probabilidad a 4 decimales solo para la respuesta; `decision_threshold` = `request.app.state.model.decision_threshold` (el de `Settings`), `score_reference` = `positive_score` del modelo, `model_version` = versión del artefacto, `disclaimer` = `DISCLAIMER`; capturar `ValueError`/`KeyError` → `HTTPException(422)` con mensaje genérico sin valores del perfil. La validación de entrada la hace `StudentProfile` sin cambios (`data-model.md` §2 `StudentProfile.fami_tienecomputador`, `StudentProfile.fami_tieneinternet` y demás campos)
-- [ ] T020 [US1] Implementar `GET /` en `src/saber11_ml_service/api/main.py`: devolver `FileResponse(STATIC_DIR / "index.html")` (FR-011)
+- [X] T019 [US1] Implementar `POST /predict` en `src/saber11_ml_service/api/main.py` según `contracts/openapi.yaml` y `data-model.md` §7 (`PredictionResponse.prediction`, `PredictionResponse.label`, `PredictionResponse.probability`, `PredictionResponse.decision_threshold`, `PredictionResponse.score_reference`, `PredictionResponse.model_version`): llamar a `request.app.state.model.predict(profile.model_dump())`, usar la `prediction` que devuelve `ModelService.predict` (ya compara con el umbral **antes** de redondear) y redondear la probabilidad a 4 decimales solo para la respuesta; `decision_threshold` = `request.app.state.model.decision_threshold` (el de `Settings`), `score_reference` = `positive_score` del modelo, `model_version` = versión del artefacto, `disclaimer` = `DISCLAIMER`; capturar `ValueError`/`KeyError` → `HTTPException(422)` con mensaje genérico sin valores del perfil. La validación de entrada la hace `StudentProfile` sin cambios (`data-model.md` §2 `StudentProfile.fami_tienecomputador`, `StudentProfile.fami_tieneinternet` y demás campos)
+- [X] T020 [US1] Implementar `GET /` en `src/saber11_ml_service/api/main.py`: devolver `FileResponse(STATIC_DIR / "index.html")` (FR-011)
 
 ### User Story 2 — Estado y metadatos (P2)
 
-- [ ] T021 [US2] Implementar `GET /health` en `src/saber11_ml_service/api/main.py` (FR-009, `research.md` R7): `HealthResponse(status="ok", model_loaded=True, model_version=<versión del artefacto>, uptime_seconds=round(time.monotonic() - request.app.state.started_at, 2))`
-- [ ] T022 [US2] Implementar `GET /model` en `src/saber11_ml_service/api/main.py` según el esquema `ModelInfo` de `contracts/openapi.yaml` (FR-010): `model_version`, `trained_at`, `target`, `score_reference`, `decision_threshold` aplicado (`Settings.threshold`), `features` (lista del artefacto = `FEATURE_COLUMNS`), `input_fields` (`RAW_FEATURES`), `metrics` (contenido de `app_settings.metrics_path` si existe, si no `null`) y `disclaimer`
+- [X] T021 [US2] Implementar `GET /health` en `src/saber11_ml_service/api/main.py` (FR-009, `research.md` R7): `HealthResponse(status="ok", model_loaded=True, model_version=<versión del artefacto>, uptime_seconds=round(time.monotonic() - request.app.state.started_at, 2))`
+- [X] T022 [US2] Implementar `GET /model` en `src/saber11_ml_service/api/main.py` según el esquema `ModelInfo` de `contracts/openapi.yaml` (FR-010): `model_version`, `trained_at`, `target`, `score_reference`, `decision_threshold` aplicado (`Settings.threshold`), `features` (lista del artefacto = `FEATURE_COLUMNS`), `input_fields` (`RAW_FEATURES`), `metrics` (contenido de `app_settings.metrics_path` si existe, si no `null`) y `disclaimer`
 
 ### Verificación de la fase 3
 
-- [ ] T023 [US1] Ejecutar `uv run pytest` (suite completa) y dejarla en verde sin tocar `tests/`
-- [ ] T024 [US1] Levantar `uv run uvicorn saber11_ml_service.api.main:app --port 8000` y ejecutar los escenarios de `quickstart.md` §3: `curl -i localhost:8000/health` → 200 con `"model_loaded":true`; `curl -i -X POST localhost:8000/predict -H "Content-Type: application/json" -d @tests/payload.json` → 200; `-d '{"estu_genero":"F"}'` → 422; campo extra `punt_matematicas` → 422; `"fami_tieneinternet":"si"` → 422; `"cole_calendario":3` → 422; `"cole_calendario":"C"` y `""` → 200; JSON mal formado → 422; latencia con `curl -w "%{time_total}"` < 1 s. Pegar aquí la primera línea y el cuerpo de `/health` y `/predict` como evidencia
-- [ ] T025 [US2] Con Uvicorn local, `curl -s localhost:8000/model` → `features` sin `punt_*`, `score_reference: 300` y `metrics` con `roc_auc`; abrir `http://localhost:8000/` y `/docs` desde Windows
-- [ ] T026 Verificar el arranque sin modelo (`quickstart.md` §4): `MODEL_PATH=/tmp/no-existe.joblib uv run uvicorn saber11_ml_service.api.main:app --port 8001` termina con código distinto de 0, `Application startup failed` y un mensaje que indica `uv run dvc repro`
-- [ ] T027 Revisar `git status` y hacer commit `feat: implementa endpoints de la API` con `src/saber11_ml_service/api/main.py` (`api/model.py` no debe aparecer en `git status`)
+- [X] T023 [US1] Ejecutar `uv run pytest` (suite completa) y dejarla en verde sin tocar `tests/`
+- [X] T024 [US1] Levantar `uv run uvicorn saber11_ml_service.api.main:app --port 8000` y ejecutar los escenarios de `quickstart.md` §3: `curl -i localhost:8000/health` → 200 con `"model_loaded":true`; `curl -i -X POST localhost:8000/predict -H "Content-Type: application/json" -d @tests/payload.json` → 200; `-d '{"estu_genero":"F"}'` → 422; campo extra `punt_matematicas` → 422; `"fami_tieneinternet":"si"` → 422; `"cole_calendario":3` → 422; `"cole_calendario":"C"` y `""` → 200; JSON mal formado → 422; latencia con `curl -w "%{time_total}"` < 1 s. Pegar aquí la primera línea y el cuerpo de `/health` y `/predict` como evidencia
+- [X] T025 [US2] Con Uvicorn local, `curl -s localhost:8000/model` → `features` sin `punt_*`, `score_reference: 300` y `metrics` con `roc_auc`; abrir `http://localhost:8000/` y `/docs` desde Windows
+- [X] T026 Verificar el arranque sin modelo (`quickstart.md` §4): `MODEL_PATH=/tmp/no-existe.joblib uv run uvicorn saber11_ml_service.api.main:app --port 8001` termina con código distinto de 0, `Application startup failed` y un mensaje que indica `uv run dvc repro`
+- [X] T027 Revisar `git status` y hacer commit `feat: implementa endpoints de la API` con `src/saber11_ml_service/api/main.py` (`api/model.py` no debe aparecer en `git status`)
 
 **Checkpoint API ✅**: `uv run pytest` verde, `/health` 200, `/predict` 200 y `/docs` carga.
 
@@ -183,8 +183,8 @@ OK ingest: 20,049 filas -> data/raw/saber11_20221.csv
 OK prepare: train=16,039 test=4,010 positivos_train=45.1%
 (train: 0=8800, 1=7239 · test: 0=2200, 1=1810)
 
-# uv run pytest
-(pegar resumen)
+# Fase 3 — uv run pytest
+11 passed, 1 warning in 5.09s
 
 # Fase 2 — uv run dvc repro train evaluate
 OK evaluate: ROC-AUC=0.8676 accuracy=0.7815
@@ -194,11 +194,18 @@ roc_auc = 0.8676   baseline_accuracy = 0.5486   accuracy = 0.7815
 decision_threshold = 0.5   threshold_score = 300.0
 (precision=0.7448 recall=0.7851 f1=0.7644 brier=0.1464 · TN=1713 FP=487 FN=389 TP=1421)
 
-# curl -i http://localhost:8000/health
-(pegar primera línea y cuerpo)
+# Fase 3 (Uvicorn local) — curl -i http://localhost:8000/health
+HTTP/1.1 200 OK
+{"status":"ok","model_loaded":true,"model_version":"1.0.0","uptime_seconds":13.57}
 
-# curl -i -X POST http://localhost:8000/predict ...
-(pegar primera línea y cuerpo)
+# Fase 3 (Uvicorn local) — curl -i -X POST http://localhost:8000/predict -d @tests/payload.json
+HTTP/1.1 200 OK
+{"prediction":0,"label":"no_alto","probability":0.076,"decision_threshold":0.5,"score_reference":300.0,"model_version":"1.0.0","disclaimer":"Estimación estadística con fines educativos y de análisis agregado. No debe usarse para decidir admisiones, becas ni para etiquetar a personas."}
+latencia: 1.85s la primera petición (en frío); ~0.03s con el servidor caliente
+422: solo estu_genero, extra punt_matematicas, fami_tieneinternet="si", cole_calendario=3, JSON mal formado
+200: cole_calendario="C" y ""
+GET /model: features sin punt_*, score_reference=300.0, metrics.roc_auc=0.8676 · GET / → 200 · /docs → 200
+Sin modelo (MODEL_PATH=/tmp/no-existe.joblib): exit=3, "Application startup failed", mensaje indica `uv run dvc repro`
 ```
 
 ---
