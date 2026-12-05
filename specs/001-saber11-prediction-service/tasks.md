@@ -289,3 +289,9 @@ T013 en src/saber11_ml_service/modeling/evaluate.py
 
 Una fase a la vez (`CLAUDE.md`): no empezar la siguiente hasta pasar la
 verificación de cierre de la actual.
+
+---
+
+## Phase 6: Convergence
+
+- [X] T036 Corregir la sección "Verificar el HTTP 200" de `README.md`: quitar "valores fuera de catálogo" de la lista de entradas que responden `422` y documentar que solo `fami_tienecomputador`/`fami_tieneinternet` distintos de `Si`/`No` dan `422`, mientras que una categoría desconocida (o vacía) en los otros 10 campos responde `200` y el modelo la ignora per FR-003a (contradicts)

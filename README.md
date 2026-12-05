@@ -50,7 +50,11 @@ curl -i -X POST http://localhost:8000/predict \
 `/health` responde `200` con `"model_loaded":true`. `/predict` devuelve
 `prediction`, `label`, `probability`, `decision_threshold`,
 `score_reference`, `model_version` y `disclaimer`. Entradas inválidas (campos
-faltantes o extra, valores fuera de catálogo) responden `422`. La demo está en
+faltantes o extra, tipos inválidos) responden `422`. Entre los valores, solo
+`fami_tienecomputador` y `fami_tieneinternet` tienen catálogo cerrado: un valor
+distinto de `Si`/`No` responde `422`. En los otros 10 campos, una categoría
+desconocida (o vacía) **no** se rechaza: la respuesta es `200` y el modelo
+ignora esa categoría (FR-003a). La demo está en
 <http://localhost:8000/> y la documentación OpenAPI en
 <http://localhost:8000/docs>.
 
