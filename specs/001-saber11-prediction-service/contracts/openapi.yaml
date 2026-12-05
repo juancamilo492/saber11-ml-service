@@ -1,0 +1,180 @@
+openapi: 3.1.0
+info:
+  title: Saber 11 ML Service
+  version: 1.0.0
+  description: >
+    Estima la probabilidad de que un perfil de contexto académico y
+    socioeconómico alcance 300+ puntos en el puntaje global de Saber 11.
+    Uso educativo y de análisis agregado; no apto para decisiones sobre
+    personas. Las pruebas de contrato están en tests/test_api.py.
+servers:
+  - url: http://localhost:8000
+paths:
+  /:
+    get:
+      summary: Página de demostración (HTML)
+      responses:
+        "200":
+          description: HTML que menciona "Saber 11" y permite enviar un perfil.
+          content:
+            text/html: {}
+  /health:
+    get:
+      tags: [operación]
+      summary: Estado del servicio
+      responses:
+        "200":
+          description: >
+            Siempre 200 si el proceso responde. Con el modelo cargado,
+            status=ok y model_loaded=true; si no, status=degraded y
+            model_loaded=false.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HealthResponse" }
+              example:
+                status: ok
+                model_loaded: true
+                model_version: 1.0.0
+                uptime_seconds: 12.34
+  /model:
+    get:
+      tags: [operación]
+      summary: Metadatos del modelo
+      responses:
+        "200":
+          description: Versión, variables, métricas, umbral y disclaimer.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ModelInfo" }
+        "503":
+          description: Modelo no cargado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorDetail" }
+  /predict:
+    post:
+      tags: [predicción]
+      summary: Estima la probabilidad de alto desempeño
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StudentProfile" }
+            example:
+              cole_area_ubicacion: URBANO
+              cole_calendario: A
+              cole_caracter: ACADÉMICO
+              cole_jornada: COMPLETA
+              cole_naturaleza: OFICIAL
+              estu_genero: F
+              fami_educacionmadre: Secundaria (Bachillerato) completa
+              fami_educacionpadre: Primaria completa
+              fami_estratovivienda: Estrato 2
+              fami_personashogar: 3 a 4
+              fami_tienecomputador: Si
+              fami_tieneinternet: Si
+      responses:
+        "200":
+          description: Predicción (también para categorías desconocidas en campos libres).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PredictionResponse" }
+              example:
+                prediction: 0
+                label: no_alto
+                probability: 0.4123
+                decision_threshold: 0.5
+                score_reference: 300.0
+                model_version: 1.0.0
+                disclaimer: >-
+                  Estimación estadística con fines educativos y de análisis
+                  agregado. No debe usarse para decidir admisiones, becas ni
+                  para etiquetar a personas.
+        "422":
+          description: >
+            Campo faltante, campo extra (incluidos punt_* o identificadores),
+            tipo inválido, valor distinto de Si/No en fami_tienecomputador o
+            fami_tieneinternet, cuerpo vacío o JSON mal formado; o error del
+            modelo con datos inválidos (mensaje genérico, sin datos del perfil).
+        "503":
+          description: Modelo no cargado; nunca se devuelve una probabilidad inventada.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorDetail" }
+components:
+  schemas:
+    StudentProfile:
+      type: object
+      additionalProperties: false
+      required:
+        - cole_area_ubicacion
+        - cole_calendario
+        - cole_caracter
+        - cole_jornada
+        - cole_naturaleza
+        - estu_genero
+        - fami_educacionmadre
+        - fami_educacionpadre
+        - fami_estratovivienda
+        - fami_personashogar
+        - fami_tienecomputador
+        - fami_tieneinternet
+      properties:
+        cole_area_ubicacion: { type: string, description: URBANO o RURAL }
+        cole_calendario: { type: string, description: A, B u OTRO }
+        cole_caracter: { type: string }
+        cole_jornada: { type: string }
+        cole_naturaleza: { type: string, description: OFICIAL o NO OFICIAL }
+        estu_genero: { type: string, description: F o M }
+        fami_educacionmadre: { type: string }
+        fami_educacionpadre: { type: string }
+        fami_estratovivienda: { type: string, description: "p. ej. 'Estrato 2' o 'Sin Estrato'" }
+        fami_personashogar: { type: string, description: "p. ej. '3 a 4'" }
+        fami_tienecomputador: { type: string, enum: [Si, "No"] }
+        fami_tieneinternet: { type: string, enum: [Si, "No"] }
+    PredictionResponse:
+      type: object
+      required:
+        [prediction, label, probability, decision_threshold, score_reference, model_version, disclaimer]
+      properties:
+        prediction: { type: integer, enum: [0, 1] }
+        label: { type: string, enum: [alto, no_alto] }
+        probability: { type: number, minimum: 0, maximum: 1 }
+        decision_threshold: { type: number }
+        score_reference: { type: number }
+        model_version: { type: string }
+        disclaimer: { type: string }
+    HealthResponse:
+      type: object
+      required: [status, model_loaded, model_version, uptime_seconds]
+      properties:
+        status: { type: string, enum: [ok, degraded] }
+        model_loaded: { type: boolean }
+        model_version: { type: string }
+        uptime_seconds: { type: number }
+    ModelInfo:
+      type: object
+      required:
+        [model_version, trained_at, target, score_reference, decision_threshold, features, input_fields, metrics, disclaimer]
+      properties:
+        model_version: { type: string }
+        trained_at: { type: string }
+        target: { type: string, const: alto_desempeno }
+        score_reference: { type: number, const: 300 }
+        decision_threshold: { type: number }
+        features:
+          type: array
+          description: FEATURE_COLUMNS, en orden; nunca punt_global ni punt_*.
+          items: { type: string }
+        input_fields:
+          type: array
+          description: Los 12 campos de StudentProfile (RAW_FEATURES).
+          items: { type: string }
+        metrics:
+          type: ["object", "null"]
+          description: Contenido de reports/metrics.json, o null si no existe.
+        disclaimer: { type: string }
+    ErrorDetail:
+      type: object
+      properties:
+        detail: { type: string }
